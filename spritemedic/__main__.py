@@ -4,12 +4,17 @@
   python3 -m spritemedic holdout  three unseen bugs via the LLM repair loop
                                   (needs the OpenRouter connector gateway
                                   inside a Sprite, or OPENROUTER_API_KEY local)
-  python3 -m spritemedic treat <case-dir>   LLM loop on your own case folder
+  python3 -m spritemedic treat <case-dir> [--file mod.py] [--test-cmd "..."]
+  python3 -m spritemedic watch --url URL [--fly-app APP] [--case-dir DIR]
+                               [--interval N] [--checks N] [--redeploy]
+                               [--execute-redeploy]
 
 Cases are copied to a temp folder first; originals are never touched.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import shutil
 import sys
 import tempfile
@@ -18,6 +23,7 @@ from pathlib import Path
 from .chart import er_chart
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
+from .watch import watch
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "cases"
@@ -69,12 +75,40 @@ def main(argv=None) -> int:
         print(f"SpriteMedic holdout: {repaired}/{len(incidents)} unseen bugs "
               "repaired by the LLM loop and verified by the app's own tests.")
         return 0 if repaired == len(incidents) else 1
-    if len(argv) == 2 and argv[0] == "treat":
-        incident = treat_llm(Path(argv[1]))
+    if argv and argv[0] == "treat":
+        ap = argparse.ArgumentParser(prog="spritemedic treat")
+        ap.add_argument("case_dir")
+        ap.add_argument("--file", default="app.py", dest="target")
+        ap.add_argument("--test-cmd", default=None)
+        args = ap.parse_args(argv[1:])
+        incident = treat_llm(Path(args.case_dir), target=args.target,
+                             test_cmd=args.test_cmd)
         print(er_chart(incident.case, incident.evidence, "unseen bug",
                        incident.note, incident.repaired))
         return 0 if incident.repaired else 1
-    print("Usage: python3 -m spritemedic demo|holdout|treat <case-dir>")
+    if argv and argv[0] == "watch":
+        ap = argparse.ArgumentParser(prog="spritemedic watch")
+        ap.add_argument("--url", default=None)
+        ap.add_argument("--fly-app", default=None)
+        ap.add_argument("--case-dir", default=None)
+        ap.add_argument("--file", default="app.py", dest="target")
+        ap.add_argument("--test-cmd", default=None)
+        ap.add_argument("--interval", type=int, default=60)
+        ap.add_argument("--checks", type=int, default=1)
+        ap.add_argument("--redeploy", action="store_true")
+        ap.add_argument("--execute-redeploy", action="store_true")
+        args = ap.parse_args(argv[1:])
+        if not args.url and not args.fly_app:
+            ap.error("watch needs --url and/or --fly-app")
+        reports = watch(url=args.url, fly_app=args.fly_app,
+                        case_dir=args.case_dir, interval=args.interval,
+                        checks=args.checks, redeploy=args.redeploy,
+                        execute_redeploy=args.execute_redeploy,
+                        target=args.target, test_cmd=args.test_cmd)
+        for r in reports:
+            print(json.dumps(r, indent=2))
+        return 0 if all(r["healthy"] for r in reports) else 1
+    print("Usage: python3 -m spritemedic demo|holdout|treat <case-dir>|watch ...")
     return 2
 
 

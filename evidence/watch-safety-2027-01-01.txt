@@ -1,0 +1,23 @@
+SpriteMedic watch + safety evidence, 1 Jan 2027 (local run)
+============================================================
+
+[watch] app returning HTTP 500:
+ check_url -> (False, 'HTTP 500')
+[watch] app recovered to HTTP 200:
+ check_url -> (True, 'HTTP 200')
+ watch_once healthy -> True
+
+[redeploy] dry-run (nothing sent, double gate required to execute):
+  DRY-RUN POST https://api.machines.dev/v1/apps/example-app/machines/machine123/restart (nothing sent)
+
+[safety gate] evil candidate rejected before it ever runs:
+ violations -> ['denied attribute access: .system']
+ good candidate violations -> []
+
+[scope] custom target file, test discovery, env-secret scrubbing,
+unsafe-candidate-never-runs, watch-triggers-repair: covered by
+tests/test_watch_safety.py (suite total 22 tests).
+
+Honest note: Fly Machines API paths implemented against the
+documented API, NOT live-verified here (no Fly token in this
+environment). HTTP watch verified live against the local server above.

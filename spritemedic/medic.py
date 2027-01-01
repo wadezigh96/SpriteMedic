@@ -10,7 +10,9 @@ review - it never merges or touches production itself.
 from __future__ import annotations
 
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -100,10 +102,28 @@ REPAIRS = {
 }
 
 
-def run_tests(case_dir: Path) -> tuple[bool, str]:
-    proc = subprocess.run(
-        [sys.executable, "-m", "unittest", "test_app", "-v"],
-        capture_output=True, text=True, timeout=120, cwd=case_dir)
+_SECRET_MARKERS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
+
+
+def scrubbed_env() -> dict:
+    """Test subprocess env with secrets removed: candidate code executes
+    during verification and must not be able to read API keys from env."""
+    return {k: v for k, v in os.environ.items()
+            if not any(m in k.upper() for m in _SECRET_MARKERS)}
+
+
+def run_tests(case_dir: Path, test_cmd: str | None = None,
+              timeout: int = 120) -> tuple[bool, str]:
+    """Run the app's own tests: an explicit command if given, else
+    unittest discovery over every test_*.py in the case folder."""
+    cmd = shlex.split(test_cmd) if test_cmd else [
+        sys.executable, "-m", "unittest", "discover", "-p", "test_*.py", "-v"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=timeout, cwd=case_dir,
+                              env=scrubbed_env())
+    except subprocess.TimeoutExpired:
+        return False, f"test run timed out after {timeout}s"
     return proc.returncode == 0, (proc.stdout + proc.stderr)[-2000:]
 
 

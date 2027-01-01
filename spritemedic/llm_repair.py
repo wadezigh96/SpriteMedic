@@ -1,10 +1,15 @@
 """LLM repair loop: the part that faces bugs SpriteMedic has never seen.
 
-Flow: reproduce (run the app's own tests) -> send source + test + failure
-output to an LLM -> apply the candidate -> run tests again. A failed
-candidate is rolled back to the checkpoint and retried (max 3) with the new
-error. Only a candidate whose test run passes is kept, and it is kept as a
-proposal artifact (patch.diff + PR_BODY.md) for a human to review.
+Flow: reproduce (run the app's own tests) -> send source + tests + failure
+output to an LLM -> safety-gate the candidate -> apply -> run tests again.
+A failed candidate is rolled back to the checkpoint and retried (max 3)
+with the new error. Only a candidate whose test run passes is kept, and it
+is kept as a proposal artifact (patch.diff + PR_BODY.md) for a human.
+
+Scope: any target .py file in the case folder (not just app.py), any test
+command, unittest discovery by default, and sibling .py files are sent as
+read-only context. Only the target file is ever written; test files are
+hash-checked before/after to prove they were not touched.
 
 Connector story (the Fly Sprites point): inside a Sprite, set
 SPRITEMEDIC_OPENROUTER_GATEWAY to the Sprites connector gateway URL. The
@@ -16,6 +21,7 @@ itself unavailable honestly instead of pretending.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -24,21 +30,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .medic import run_tests
+from .safety import check_candidate
 
 MODEL = os.environ.get("SPRITEMEDIC_MODEL", "deepseek/deepseek-v4.1-flash")
 
-PROMPT = """You are SpriteMedic, an on-call repair agent. A small Python app's
-own tests fail. Fix app.py so the tests pass. Change only app.py, keep it
-minimal and reviewable, do not weaken or game the tests.
-
---- app.py ---
+PROMPT = """You are SpriteMedic, an on-call repair agent. A Python app's
+own tests fail. Fix {target} so the tests pass. Change only {target}, keep
+it minimal and reviewable, do not weaken or game the tests. No subprocess,
+sockets, eval/exec, file writes, or deleting public functions/classes —
+a safety gate rejects such candidates before they run.
+{context}
+--- {target} ---
 {source}
---- test_app.py (do not modify) ---
+--- tests (do not modify) ---
 {test}
 --- failing test output (attempt {attempt}) ---
 {output}
 {prev}
-Reply with ONLY the complete corrected app.py inside one ```python block."""
+Reply with ONLY the complete corrected {target} inside one ```python block."""
 
 
 @dataclass
@@ -92,15 +101,36 @@ def extract_code(reply: str) -> str | None:
     return code + "\n" if code else None
 
 
-def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None) -> LLMIncident:
-    """Reproduce -> LLM patch -> verify, with checkpoint rollback + retry."""
+def _test_hashes(case_dir: Path) -> dict:
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(case_dir.glob("test_*.py"))}
+
+
+def _context(case_dir: Path, target: str) -> str:
+    """Sibling .py files (not target, not tests) as read-only context."""
+    parts = []
+    for p in sorted(case_dir.glob("*.py")):
+        if p.name == target or p.name.startswith("test_"):
+            continue
+        parts.append(f"--- {p.name} (read-only context) ---\n"
+                     + p.read_text()[:3000])
+    return ("\n" + "\n".join(parts) + "\n") if parts else ""
+
+
+def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None,
+              target: str = "app.py",
+              test_cmd: str | None = None) -> LLMIncident:
+    """Reproduce -> LLM patch -> safety gate -> verify, rollback + retry."""
     case_dir = Path(case_dir)
-    app = case_dir / "app.py"
+    app = case_dir / target
     original = app.read_text()
-    test_src = (case_dir / "test_app.py").read_text()
+    test_src = "\n".join(
+        f"# {p.name}\n" + p.read_text()
+        for p in sorted(case_dir.glob("test_*.py"))) or "(no test_*.py found)"
+    hashes_before = _test_hashes(case_dir)
     incident = LLMIncident(case=case_dir.name)
 
-    ok, output = run_tests(case_dir)               # reproduce
+    ok, output = run_tests(case_dir, test_cmd)     # reproduce
     incident.evidence = output.strip().splitlines()[-1] if output.strip() else ""
     if ok:
         incident.repaired = True
@@ -115,7 +145,8 @@ def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None) -> LLMIncide
 
     prev = ""
     for n in range(1, max_attempts + 1):
-        prompt = PROMPT.format(source=original, test=test_src, attempt=n,
+        prompt = PROMPT.format(target=target, context=_context(case_dir, target),
+                               source=original, test=test_src, attempt=n,
                                output=output[-1500:], prev=prev)
         try:
             candidate = extract_code(llm_call(prompt))
@@ -126,37 +157,49 @@ def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None) -> LLMIncide
             incident.attempts.append(Attempt(n, False, "empty/no-op candidate"))
             prev = "\nYour previous reply was empty or unchanged. Send a real fix."
             continue
+        violations = check_candidate(original, candidate)   # safety gate
+        if violations:
+            incident.attempts.append(Attempt(
+                n, False, "safety gate rejected: " + "; ".join(violations)))
+            prev = ("\nYour previous candidate was rejected by the safety "
+                    "gate and never ran: " + "; ".join(violations)
+                    + f"\nSend a different complete {target}.")
+            continue
         app.write_text(candidate)                   # apply candidate
-        ok, output = run_tests(case_dir)            # verify with app tests
+        ok, output = run_tests(case_dir, test_cmd)  # verify with app tests
         incident.attempts.append(Attempt(
             n, ok, "" if ok else output.strip().splitlines()[-1:][0] if output.strip() else ""))
-        if ok:
+        if ok and _test_hashes(case_dir) == hashes_before:
             incident.repaired = True
-            _write_proposal(case_dir, original, candidate, incident)
+            _write_proposal(case_dir, target, original, candidate, incident)
             incident.note = (f"Repaired on attempt {n}/{max_attempts}; "
-                             "patch.diff + PR_BODY.md written for human review.")
+                             "patch.diff + PR_BODY.md written for human review. "
+                             "Test files hash-verified untouched.")
             return incident
         app.write_text(original)                    # rollback checkpoint
         prev = ("\nYour previous candidate still failed:\n" + output[-1200:]
-                + "\nIt was rolled back. Send a different complete app.py.")
+                + f"\nIt was rolled back. Send a different complete {target}.")
     incident.note = (f"Not repaired after {len(incident.attempts)} attempt(s); "
                      "original restored, incident left for a human.")
     return incident
 
 
-def _write_proposal(case_dir: Path, original: str, fixed: str,
+def _write_proposal(case_dir: Path, target: str, original: str, fixed: str,
                     incident: LLMIncident):
     diff = "".join(difflib.unified_diff(
         original.splitlines(keepends=True), fixed.splitlines(keepends=True),
-        fromfile="a/app.py", tofile="b/app.py"))
+        fromfile=f"a/{target}", tofile=f"b/{target}"))
     (case_dir / "patch.diff").write_text(diff)
     (case_dir / "PR_BODY.md").write_text(
         f"## SpriteMedic repair proposal: {incident.case}\n\n"
         f"- Reproduced failure: `{incident.evidence}`\n"
         f"- Attempts: {len(incident.attempts)} "
-        f"({sum(a.passed for a in incident.attempts)} passed; failed "
-        "attempts were rolled back)\n"
-        "- Verified by the app's own test suite after the patch.\n"
+        f"({sum(a.passed for a in incident.attempts)} passed; failed or "
+        "safety-rejected attempts were rolled back / never ran)\n"
+        "- Candidate passed the static safety gate (no subprocess/socket/"
+        "eval/file-writes, public names preserved, bounded diff).\n"
+        "- Verified by the app's own test suite after the patch; test "
+        "files hash-verified untouched.\n"
         "- Passing tests is evidence, not proof of correctness. "
         "A human reviews and merges; production is never changed "
         "automatically.\n\n```diff\n" + diff + "```\n")

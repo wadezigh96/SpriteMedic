@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="13 tests passing" src="https://img.shields.io/badge/tests-13%20passing-brightgreen">
+  <img alt="22 tests passing" src="https://img.shields.io/badge/tests-22%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -31,12 +31,15 @@ repair agent that holds no secrets.
 
 ```mermaid
 flowchart LR
-    A[Failing tests] --> B[Fly Sprite: reproduce + checkpoint]
+    W[Watch: HTTP health + Fly machines] --> A[Failing tests / unhealthy app]
+    A --> B[Fly Sprite: reproduce + checkpoint]
     B --> C{Known crash class?}
     C -- yes --> D[Offline deterministic repair]
     C -- no --> E[OpenRouter connector<br/>key never enters Sprite]
     E --> F[Candidate patch]
-    F --> G{App tests pass?}
+    F --> S{Safety gate AST}
+    S -- rejected, never runs --> H
+    S -- pass --> G{App tests pass?}
     G -- no, attempts left --> H[Rollback + retry with new error]
     H --> E
     G -- yes --> I[patch.diff + PR_BODY.md]
@@ -56,10 +59,24 @@ flowchart LR
    **rolled back to the checkpoint** and retried (max 3) with the new error.
 4. **Verify** — a repair is kept only if the app's own tests pass.
    Otherwise the original is restored and the incident is reported honestly.
-5. **Propose, never merge** — output is `patch.diff` + `PR_BODY.md` for a
+5. **Safety gate before anything runs** — every LLM candidate is
+   AST-inspected first (`spritemedic/safety.py`): no subprocess/socket/
+   ctypes imports, no `eval`/`exec`/`os.system`, no file writes or
+   deletes, bounded diff size, public function/class names preserved.
+   A rejected candidate is never written or executed; violations go back
+   to the LLM. Test runs also execute with secret env vars scrubbed, so
+   candidate code cannot read API keys, and test files are hash-checked
+   before/after to prove they were untouched.
+6. **Propose, never merge** — output is `patch.diff` + `PR_BODY.md` for a
    human to review and open as a PR. Production is never changed
    automatically, and SpriteMedic does not claim to open PRs itself.
-6. **Archive** — the incident report can be archived to Box through the
+7. **Watch a live app** — `watch` polls an HTTP health URL and/or the
+   Fly Machines API (machine states) on an interval; an unhealthy check
+   triggers the repair loop on the case folder. Redeploy (restarting the
+   app's machines) is dry-run by default and double-gated: it executes
+   only with `--execute-redeploy` AND `SPRITEMEDIC_ALLOW_REDEPLOY=1`,
+   and only after a test-verified repair.
+8. **Archive** — the incident report can be archived to Box through the
    Sprites Box connector (`spritemedic/box_archive.py`).
 
 Terminal output is an ER chart (vitals / symptom / diagnosis / treatment /
@@ -69,8 +86,11 @@ discharge) — memorable, and every line is real incident data.
 ```
 python3 -m spritemedic demo     # 5 known crashes, offline repairs
 python3 -m spritemedic holdout  # 3 unseen bugs via the LLM loop
-python3 -m spritemedic treat <case-dir>   # your own app.py + test_app.py
-python3 -m unittest discover -s tests -v  # 13 tests, stdlib only
+python3 -m spritemedic treat <case-dir>   # your own case folder
+python3 -m spritemedic treat <dir> --file billing.py --test-cmd "python3 -m pytest -q"
+python3 -m spritemedic watch --url https://myapp.fly.dev/health --case-dir <dir> --checks 12 --interval 300
+python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy   # dry-run redeploy
+python3 -m unittest discover -s tests -v  # 22 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -90,12 +110,26 @@ says so and leaves the incident for a human — it never fakes a repair.
   Box archived a real incident report
   (`spritemedic-incident-report.txt`, the then-3/3 demo output) on
   1 Jan 2027 through the Sprites Box connector gateway.
-- Test suite: 13/13. No dependencies beyond the Python standard library.
+- **Watch + safety (1 Jan 2027):** HTTP watch verified live against a
+  local server (500 detected, 200 healthy), safety gate rejects an
+  `os.system` candidate before it runs, redeploy dry-run prints the exact
+  Fly API request (`evidence/watch-safety-2027-01-01.txt`).
+- Test suite: 22/22. No dependencies beyond the Python standard library.
 
 ## Honest limits
-- Scope today: small, reproducible, test-covered Python bugs. Passing tests
-  is evidence, not proof of correctness — a human reviews every patch.
-- It does not watch a live Fly app or redeploy anything; it treats a case
-  folder (app + tests) you give it, inside the Sprite.
-- LLM patches can be wrong; that is why rollback, retry limits, and
-  human review exist.
+- Scope: reproducible, test-covered **Python** bugs. The target can be any
+  `.py` file (`--file`), tests are discovered (`test_*.py`) or run via
+  `--test-cmd`, sibling modules are read-only context — but only one file
+  is patched per incident, and there is no multi-language support.
+  Passing tests is evidence, not proof of correctness — a human reviews
+  every patch.
+- Watch is real for HTTP health checks (verified) and implemented for
+  the Fly Machines API, but the Fly API paths were **not live-verified**
+  in the build environment (no Fly token there); redeploy is dry-run
+  unless a human opens both gates. It restarts machines; it does not
+  build or ship a new image.
+- The safety gate is a denylist, not a sandbox: it blocks known escape
+  hatches, but determined malicious code has other paths. The real
+  isolation is the Sprite itself, plus secret-scrubbed test runs and
+  human review. LLM patches can still be wrong — that is why rollback,
+  retry limits, and human review exist.
