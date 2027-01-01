@@ -70,7 +70,7 @@ Code: github.com/wadezigh96/SpriteMedic
 
 ## Form fields (paste-ready)
 - Agent name: SpriteMedic
-- Connectors: OpenRouter, Box
+- Connectors: OpenRouter, Box, Pinecone
 - Code: https://github.com/wadezigh96/SpriteMedic
 - Demo: https://spritemedic-b624o.sprites.app/
 - Description: two-sentence description above
@@ -80,5 +80,5 @@ Code: github.com/wadezigh96/SpriteMedic
 - Snowglobe: chief-of-staff, GitHub+OpenRouter live pulse, sweater UI. Strong presentation; no repair/action loop, no holdout proof.
 - ShelfElf / Shelf Elf: GitHub patrol / voice book hunt, up to 4 connectors, tacky UI. Broad connectors; mock/patrol depth, no verified-action evidence.
 - Ugly Sweater Oracle: live GitHub connector on load, procedural sweater, cardwall publish. Best sweater; deliberately no LLM, no agent action beyond knitting.
-- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 64 tests, two connectors (Box lane $1,500).
+- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 68 tests, three connectors (Box lane $1,500, Pinecone memory).
 - Gap closed today: judge-first landing, 60-second tour, interactive bouncer door, honest connector-gateway status on page.

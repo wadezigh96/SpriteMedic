@@ -19,6 +19,9 @@
   python3 -m spritemedic box-search QUERY         search Box files (read)
   python3 -m spritemedic treat --from-box FOLDER_ID  fetch case from Box,
                                   repair it, archive result back to Box
+  python3 -m spritemedic pinecone-recall TEXT   similar past incidents
+                                  from Pinecone memory (lexical hashing
+                                  embedding; honest if unconfigured)
   python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
   python3 -m spritemedic serve            public demo web UI on $PORT
 
@@ -45,6 +48,8 @@ from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
+from .pinecone_memory import (PineconeNotConfigured, recall_similar,
+                              remember_incident)
 from .watch import fly_status, watch
 from .web import serve
 
@@ -173,6 +178,19 @@ def main(argv=None) -> int:
                   f"folder {args.from_box}: {', '.join(sorted(fetched))}")
         if case_path is None:
             ap.error("treat needs a case-dir or --from-box FOLDER_ID")
+        try:
+            similar = recall_similar(case_path.name)
+            for m in similar:
+                print(f"Pinecone memory: similar past incident "
+                      f"{m['case']} (score {m['score']:.3f}, "
+                      f"repaired={m['repaired']})")
+            if not similar:
+                print("Pinecone memory: no similar past incidents.")
+        except PineconeNotConfigured:
+            print("Pinecone memory: skipped (no "
+                  "SPRITEMEDIC_PINECONE_GATEWAY).")
+        except Exception as exc:
+            print(f"Pinecone memory: recall failed ({exc}).")
         incident = treat_llm(case_path, target=args.target,
                              targets=targets,
                              test_cmd=args.test_cmd, hermes=args.hermes)
@@ -184,6 +202,16 @@ def main(argv=None) -> int:
             {"case": incident.case, "kind": f"unseen:{incident.case}",
              "repaired": incident.repaired, "fix_summary": incident.note,
              "evidence": incident.evidence})
+        try:
+            vid = remember_incident(
+                incident.case,
+                f"{incident.case} {incident.evidence} {incident.note}",
+                incident.repaired)
+            print(f"Pinecone memory: incident upserted ({vid}).")
+        except PineconeNotConfigured:
+            pass  # already reported at recall time
+        except Exception as exc:
+            print(f"Pinecone memory: upsert failed ({exc}).")
         print(_archive_line(f"# {incident.case}\n- Repaired: "
                             f"{incident.repaired}\n- {incident.note}\n"))
         return 0 if incident.repaired else 1
@@ -272,6 +300,19 @@ def main(argv=None) -> int:
         print(f"Box read: {len(entries)} entr(ies) via Sprites connector "
               "(placeholder bearer; key never enters the Sprite).")
         return 0
+    if argv and argv[0] == "pinecone-recall":
+        if len(argv) < 2:
+            print("Usage: pinecone-recall TEXT"); return 2
+        try:
+            matches = recall_similar(" ".join(argv[1:]))
+        except PineconeNotConfigured as exc:
+            print(f"Pinecone memory: not configured ({exc})."); return 1
+        for m in matches:
+            print(f"- {m['case']} score {m['score']:.3f} "
+                  f"repaired={m['repaired']}: {m['summary'][:100]}")
+        print(f"Pinecone memory: {len(matches)} similar incident(s) "
+              "(lexical hashing embedding, not semantic).")
+        return 0
     if argv and argv[0] == "serve":
         serve(int(argv[1]) if len(argv)>1 else None)
         return 0
@@ -290,7 +331,7 @@ def main(argv=None) -> int:
           "holdout [--hermes]|treat <case-dir> [--hermes] "
           "[--require-approval --approval-token T]|watch ...|"
           "bouncer mint|verify|fly-status|history|hermes-status|"
-          "box-list|box-search|serve [port]")
+          "box-list|box-search|pinecone-recall|serve [port]")
     return 2
 
 

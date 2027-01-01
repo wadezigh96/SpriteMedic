@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="64 tests passing" src="https://img.shields.io/badge/tests-64%20passing-brightgreen">
+  <img alt="68 tests passing" src="https://img.shields.io/badge/tests-68%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -96,8 +96,18 @@ flowchart LR
    from Box, does the work, uploads recommendations back. Downloads are
    filename-sanitized and size/count-capped; without a gateway the read
    path reports not-configured honestly.
+9. **Pinecone incident memory** — `treat` recalls similar past incidents
+   from Pinecone before repairing and upserts the new incident after
+   (`spritemedic/pinecone_memory.py`, `pinecone-recall TEXT`): the
+   cross-Sprite version of the on-disk memory, through the Sprites
+   Pinecone connector (placeholder headers; key never enters the
+   Sprite). Embeddings are a deterministic local hashing embedding —
+   lexical similarity, not a semantic model, stated wherever shown.
+   Index dimension must match 128; without a gateway it reports
+   not-configured honestly. WorkOS/Deepgram were deliberately not
+   bolted on: auth/voice do not connect naturally to a repair agent.
 
-9. **Bouncer approval gate** — consequential actions sit behind a
+10. **Bouncer approval gate** — consequential actions sit behind a
    capability token (`spritemedic/bouncer.py`): the owner mints a
    short-lived (default 5 min, hard cap 1 h), single-use pass scoped to
    one action on one resource (`approve-patch` on `case:<name>`,
@@ -129,7 +139,7 @@ python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execu
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
 python3 -m spritemedic serve            # public demo web UI on $PORT (8080)
-python3 -m unittest discover -s tests -v  # 64 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 68 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -181,15 +191,16 @@ says so and leaves the incident for a human — it never fakes a repair.
   ADMITTED at the right door, DENIED at the wrong door / with no pass /
   on replay; redeploy execution denied without a pass and admitted
   with one (mocked Fly API in tests, stated honestly).
-- Test suite: 64/64. No dependencies beyond the Python standard library.
+- Test suite: 68/68. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal
 agent on a Sprite + at least one connector + a shared demo. SpriteMedic:
 personal on-call agent with **persistent incident memory on the Sprite
 disk** (survives sleeps; `history` shows it, recall feeds later repairs),
-**two connectors with keys off-Sprite** (OpenRouter repair loop, Box
-incident archive — wired into every run, honest skip when no gateway),
+**three connectors with keys off-Sprite** (OpenRouter repair loop, Box
+read/archive, Pinecone incident memory — wired into runs, honest skip
+when no gateway),
 built solo during 26 Dec–1 Jan, a bouncer capability-token approval gate (scoped, expiring, single-use, fail-closed) in front of consequential actions, optional Hermes Agent planner consult as a second opinion, ER-chart interface (`--sweater` for the
 Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
 

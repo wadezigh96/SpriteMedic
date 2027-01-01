@@ -1,0 +1,10 @@
+Pinecone incident memory (1 Jan 2027)
+- treat recalls similar past incidents before repair, upserts after.
+- pinecone-recall TEXT queries memory directly.
+- Embedding: deterministic local hashing (128-dim, L2-normalized) —
+  lexical similarity, NOT a semantic embedding model.
+- Verified: fake-gateway tests (upsert payload, query parse,
+  placeholder Api-Key header, honest not-configured), 68/68 suite.
+- Live: not yet verified — needs SPRITEMEDIC_PINECONE_GATEWAY set
+  inside the Sprite from the Pinecone connector + 128-dim index.
+- WorkOS/Deepgram deliberately skipped: forced fit for a repair agent.

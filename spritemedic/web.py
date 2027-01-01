@@ -45,17 +45,18 @@ def connector_status() -> dict:
     return {
         "OpenRouter": bool(os.environ.get("SPRITEMEDIC_OPENROUTER_GATEWAY")),
         "Box": bool(os.environ.get("SPRITEMEDIC_BOX_GATEWAY")),
+        "Pinecone": bool(os.environ.get("SPRITEMEDIC_PINECONE_GATEWAY")),
     }
 
 
 def status() -> dict:
     stats = LocalMemory(memory_file()).stats()
     return {"agent": "SpriteMedic", "lives_on": "Fly Sprite",
-            "connectors": ["OpenRouter", "Box"],
+            "connectors": ["OpenRouter", "Box", "Pinecone"],
             "connector_gateway_configured": connector_status(),
             "memory": stats,
             "known_classes": ORDER, "holdout": "3/3 unseen bugs repaired live",
-            "tests": "64/64", "demo": "POST /demo runs 5 crashes live",
+            "tests": "68/68", "demo": "POST /demo runs 5 crashes live",
             "bouncer_demo": "POST /bouncer"}
 
 
@@ -93,7 +94,7 @@ pass — <b>no token, no entry</b>.</p>
 <div class=cards>
 <div class=card><div class=big>3/3</div>unseen-bug holdout repaired live</div>
 <div class=card><div class=big>5/5</div>ER demo crashes, run it below</div>
-<div class=card><div class=big>64/64</div>tests in the repo suite</div>
+<div class=card><div class=big>68/68</div>tests in the repo suite</div>
 <div class=card><div class=big>{s['memory']['incidents']}</div>incidents remembered on this Sprite ({s['memory']['repaired']} repaired)</div>
 </div>
 <h2>▶ 60-second judge tour</h2>
