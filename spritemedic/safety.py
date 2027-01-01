@@ -90,3 +90,59 @@ def check_candidate(original: str, candidate: str) -> list:
             violations.append(
                 "candidate deletes public names: " + ", ".join(sorted(missing)))
     return sorted(set(violations))
+
+
+# --- JavaScript candidates -------------------------------------------------
+# Same contract as Python: denylist gate BEFORE execution, sandbox during
+# execution, human review after. Regex-based (stdlib only, no JS parser);
+# the sandbox is the real isolation, this just refuses obvious escapes.
+import re as _re
+
+_JS_DENIED = [
+    (r"""require\(\s*['"](?:node:)?(?:child_process|fs|net|http|https|dgram|worker_threads|vm)['"]\s*\)""",
+     "denied require of a process/fs/network module"),
+    (r"""from\s+['"](?:node:)?(?:child_process|fs|net|http|https|dgram|worker_threads|vm)['"]""",
+     "denied import of a process/fs/network module"),
+    (r"\beval\s*\(", "denied eval()"),
+    (r"\bnew\s+Function\s*\(", "denied Function constructor"),
+    (r"\bprocess\s*\.\s*(?:env|exit|kill|binding|dlopen)\b",
+     "denied process escape"),
+    (r"\bfetch\s*\(", "denied fetch() (repairs do not call the network)"),
+    (r"\b(?:writeFile|appendFile|unlink|rm|rmdir|rename)(?:Sync)?\s*\(",
+     "denied filesystem mutation"),
+    (r"__proto__|\bconstructor\s*\.\s*prototype\b", "denied prototype escape"),
+]
+
+
+def _js_exports(src: str) -> set:
+    names = set(_re.findall(r"exports\.(\w+)\s*=", src))
+    names |= set(_re.findall(r"export\s+(?:async\s+)?function\s+(\w+)", src))
+    names |= set(_re.findall(r"export\s+(?:const|let|var|class)\s+(\w+)", src))
+    m = _re.search(r"module\.exports\s*=\s*\{([^}]*)\}", src)
+    if m:
+        names |= {n.strip().split(":")[0].strip()
+                  for n in m.group(1).split(",") if n.strip()}
+    return names
+
+
+def check_candidate_js(original: str, candidate: str) -> list:
+    violations = []
+    if len(candidate) > max(3 * len(original), len(original) + 4000):
+        violations.append(
+            f"candidate too large ({len(candidate)} chars vs original "
+            f"{len(original)}); repairs must stay reviewable")
+    for pattern, why in _JS_DENIED:
+        if _re.search(pattern, candidate):
+            violations.append(why)
+    missing = _js_exports(original) - _js_exports(candidate)
+    if missing:
+        violations.append("candidate deletes public exports: "
+                          + ", ".join(sorted(missing)))
+    return sorted(set(violations))
+
+
+def check_candidate_for(filename: str, original: str, candidate: str) -> list:
+    """Dispatch by language: .js/.mjs/.cjs get the JS gate, else Python."""
+    if filename.endswith((".js", ".mjs", ".cjs")):
+        return check_candidate_js(original, candidate)
+    return check_candidate(original, candidate)

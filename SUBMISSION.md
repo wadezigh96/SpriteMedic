@@ -29,6 +29,13 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
    link, **demo link (public Sprite URL — `spritemedic serve`)**, and
    the tagged post link.
 
+Strengthened 1 Jan: multi-file Python+JavaScript repair in one
+incident (`--files pricing.py,tax.js`, unittest + node --test),
+sandboxed test execution (bubblewrap namespaces when available, mode
+recorded honestly), and a Fly Machines API client verified against a
+local mock server with a live-ready `fly-status` command (no live Fly
+token in the build environment — not claimed).
+
 Approval safety: a bouncer capability-token gate
 (`spritemedic/bouncer.py`) fronts redeploy execution and
 approval-required repairs — HMAC-signed, scoped to one action on one

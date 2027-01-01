@@ -16,10 +16,13 @@ AND a valid single-use bouncer capability pass (approve-redeploy on
 fly:<app>, see spritemedic/bouncer.py), and only after a test-verified
 repair. No token, no entry; SpriteMedic never redeploys on its own.
 
-Honest status: the HTTP watch is verified against a local server in the
-test suite. The Fly API paths are implemented against the documented
-Machines API but were not live-verified in the build environment (no
-Fly token there) — dry-run prints the exact request that would be sent.
+Verification status, stated honestly: HTTP watch and the Fly Machines
+API client are verified against a local mock Machines API server in the
+test suite (list machines, health states, restart POST path + auth
+header, 401/404 handling). A live Fly call needs the owner's token or
+Sprites gateway — `python3 -m spritemedic fly-status --fly-app APP`
+performs the real read-only call when one is configured and says so
+plainly when none is. No live Fly verification is claimed without it.
 """
 from __future__ import annotations
 
@@ -47,51 +50,115 @@ def check_url(url: str, timeout: int = 10) -> tuple[bool, str]:
         return False, f"{type(exc).__name__}: {exc}"
 
 
-def _fly_request(method: str, path: str) -> tuple[str, dict]:
-    gateway = os.environ.get("SPRITEMEDIC_FLY_GATEWAY", "")
-    if gateway:
-        return (gateway.rstrip("/") + path,
-                {"Authorization": "Bearer placeholder-injected-by-sprites-gateway"})
-    token = os.environ.get("FLY_API_TOKEN", "")
-    return FLY_API + path, {"Authorization": f"Bearer {token}"}
+class FlyAPIError(RuntimeError):
+    pass
 
 
-def fly_machines(app: str, timeout: int = 15) -> list:
-    url, headers = _fly_request("GET", f"/apps/{app}/machines")
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode())
+class FlyClient:
+    """Fly Machines API client. Base URL + auth resolve from the Sprites
+    gateway (placeholder bearer, token off-Sprite) or FLY_API_TOKEN.
+    ``base_url``/``opener`` are injectable so tests run the exact client
+    code against a local mock Machines API server."""
+
+    def __init__(self, base_url: str | None = None, token: str | None = None,
+                 opener=None):
+        gateway = os.environ.get("SPRITEMEDIC_FLY_GATEWAY", "")
+        if base_url:
+            self.base = base_url.rstrip("/")
+            self.auth = "Bearer " + (token or "placeholder-injected-by-sprites-gateway")
+            self.via = "explicit base_url"
+        elif gateway:
+            self.base = gateway.rstrip("/")
+            self.auth = "Bearer placeholder-injected-by-sprites-gateway"
+            self.via = "Sprites connector gateway (token off-Sprite)"
+        else:
+            self.base = FLY_API
+            self.auth = "Bearer " + (token or os.environ.get("FLY_API_TOKEN", ""))
+            self.via = "FLY_API_TOKEN"
+        self._opener = opener or urllib.request.urlopen
+
+    @property
+    def configured(self) -> bool:
+        return self.via != "FLY_API_TOKEN" or self.auth != "Bearer "
+
+    def request(self, method: str, path: str, timeout: int = 15):
+        req = urllib.request.Request(
+            self.base + path, method=method,
+            data=b"" if method == "POST" else None,
+            headers={"Authorization": self.auth,
+                     "Content-Type": "application/json"})
+        try:
+            with self._opener(req, timeout=timeout) as resp:
+                body = resp.read().decode()
+                return resp.status, json.loads(body) if body else None
+        except urllib.error.HTTPError as exc:
+            raise FlyAPIError(
+                f"Fly API {method} {path} -> HTTP {exc.code}") from exc
+
+    def machines(self, app: str) -> list:
+        _, data = self.request("GET", f"/apps/{app}/machines")
+        if not isinstance(data, list):
+            raise FlyAPIError(f"Fly API machines for {app}: unexpected payload")
+        return data
+
+    def restart(self, app: str, machine_id: str) -> str:
+        path = f"/apps/{app}/machines/{machine_id}/restart"
+        status, _ = self.request("POST", path, timeout=30)
+        return f"POST {self.base}{path} -> HTTP {status}"
 
 
-def check_fly_app(app: str) -> tuple[bool, str]:
+def fly_status(app: str, client: FlyClient | None = None) -> dict:
+    """Read-only live check. Without a token/gateway it reports
+    not-configured instead of pretending; with one it makes the real
+    Machines API call."""
+    client = client or FlyClient()
+    if not client.configured:
+        return {"app": app, "configured": False, "healthy": None,
+                "detail": "no FLY_API_TOKEN or SPRITEMEDIC_FLY_GATEWAY "
+                          "configured; live Fly check not performed"}
     try:
-        machines = fly_machines(app)
+        machines = client.machines(app)
     except Exception as exc:
-        return False, f"Fly API error: {type(exc).__name__}: {exc}"
-    if not machines:
-        return False, "no machines"
+        return {"app": app, "configured": True, "via": client.via,
+                "healthy": False, "detail": f"{type(exc).__name__}: {exc}"}
     states = [m.get("state", "?") for m in machines]
-    healthy = all(s == "started" for s in states)
-    return healthy, "machine states: " + ", ".join(states)
+    return {"app": app, "configured": True, "via": client.via,
+            "healthy": bool(machines) and all(s == "started" for s in states),
+            "machines": [{"id": m.get("id"), "state": m.get("state"),
+                          "region": m.get("region")} for m in machines],
+            "detail": "machine states: " + (", ".join(states) or "none")}
 
 
-def fly_restart(app: str, machine_id: str, dry_run: bool = True) -> str:
+def _fly_request(method: str, path: str) -> tuple[str, dict]:
+    client = FlyClient()
+    return client.base + path, {"Authorization": client.auth}
+
+
+def fly_machines(app: str, timeout: int = 15, client: FlyClient | None = None) -> list:
+    return (client or FlyClient()).machines(app)
+
+
+def check_fly_app(app: str, client: FlyClient | None = None) -> tuple[bool, str]:
+    status = fly_status(app, client)
+    return bool(status["healthy"]), status["detail"]
+
+
+def fly_restart(app: str, machine_id: str, dry_run: bool = True,
+                client: FlyClient | None = None) -> str:
     """Restart one machine. Dry-run (default) sends nothing and returns
     the exact request that would be made."""
+    client = client or FlyClient()
     path = f"/apps/{app}/machines/{machine_id}/restart"
-    url, _ = _fly_request("POST", path)
     if dry_run:
-        return f"DRY-RUN POST {url} (nothing sent)"
-    _, headers = _fly_request("POST", path)
-    req = urllib.request.Request(url, data=b"", method="POST", headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return f"POST {url} -> HTTP {resp.status}"
+        return f"DRY-RUN POST {client.base}{path} (nothing sent)"
+    return client.restart(app, machine_id)
 
 
 def watch_once(url: str | None = None, fly_app: str | None = None,
                case_dir: Path | None = None, redeploy: bool = False,
                execute_redeploy: bool = False, llm_call=None,
-               target: str = "app.py", test_cmd: str | None = None,
+               target: str = "app.py", targets: list | None = None,
+               test_cmd: str | None = None,
                approval_token: str | None = None) -> dict:
     """One health check; on failure, treat the case folder if given."""
     checks = []
@@ -108,7 +175,7 @@ def watch_once(url: str | None = None, fly_app: str | None = None,
         return report
 
     incident = treat_llm(Path(case_dir), llm_call=llm_call,
-                         target=target, test_cmd=test_cmd)
+                         target=target, targets=targets, test_cmd=test_cmd)
     report["incident"] = incident.to_dict()
     if redeploy and incident.repaired and fly_app:
         # Peek without consuming: a dry-run must not burn the pass.

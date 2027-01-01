@@ -112,19 +112,54 @@ def scrubbed_env() -> dict:
             if not any(m in k.upper() for m in _SECRET_MARKERS)}
 
 
+JS_TEST_GLOBS = ("*.test.js", "*.test.mjs", "test_*.js", "*_test.js",
+                 "test_*.mjs")
+
+
+def discover_test_cmds(case_dir: Path) -> list:
+    """Default test commands by language present: Python unittest and/or
+    Node's built-in test runner. Both run when both are present."""
+    case_dir = Path(case_dir)
+    cmds = []
+    if list(case_dir.rglob("test_*.py")):
+        cmds.append(["python3", "-m", "unittest", "discover",
+                     "-p", "test_*.py", "-v"])
+    js = sorted({p.relative_to(case_dir).as_posix()
+                 for g in JS_TEST_GLOBS for p in case_dir.rglob(g)
+                 if "node_modules" not in p.parts})
+    if js:
+        cmds.append(["node", "--test"] + js)
+    return cmds or [["python3", "-m", "unittest", "discover",
+                     "-p", "test_*.py", "-v"]]
+
+
+def run_tests_detailed(case_dir: Path, test_cmd: str | None = None,
+                       timeout: int = 120):
+    """Sandboxed test run (see sandbox.py). Returns SandboxResult with
+    the isolation mode actually used, stated honestly."""
+    from .sandbox import run_sandboxed, SandboxResult
+    cmds = [shlex.split(test_cmd)] if test_cmd \
+        else discover_test_cmds(Path(case_dir))
+    outputs, modes = [], []
+    for cmd in cmds:
+        # python3 (not sys.executable) so the sandbox /usr bind applies
+        if cmd and Path(cmd[0]).name.startswith("python"):
+            cmd = ["python3"] + cmd[1:]
+        result = run_sandboxed(Path(case_dir), cmd, timeout=timeout)
+        outputs.append(result.output)
+        modes.append(result.mode)
+        if not result.ok:
+            return SandboxResult(False, "\n".join(outputs)[-2000:],
+                                 "+".join(modes), result.returncode)
+    return SandboxResult(True, "\n".join(outputs)[-2000:], "+".join(modes), 0)
+
+
 def run_tests(case_dir: Path, test_cmd: str | None = None,
               timeout: int = 120) -> tuple[bool, str]:
-    """Run the app's own tests: an explicit command if given, else
-    unittest discovery over every test_*.py in the case folder."""
-    cmd = shlex.split(test_cmd) if test_cmd else [
-        sys.executable, "-m", "unittest", "discover", "-p", "test_*.py", "-v"]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=timeout, cwd=case_dir,
-                              env=scrubbed_env())
-    except subprocess.TimeoutExpired:
-        return False, f"test run timed out after {timeout}s"
-    return proc.returncode == 0, (proc.stdout + proc.stderr)[-2000:]
+    """Run the app's own tests, sandboxed: explicit command if given,
+    else auto-discovered Python and/or JavaScript tests."""
+    result = run_tests_detailed(case_dir, test_cmd, timeout)
+    return result.ok, result.output
 
 
 class LocalMemory:

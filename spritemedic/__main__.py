@@ -5,6 +5,10 @@
                                   (needs the OpenRouter connector gateway
                                   inside a Sprite, or OPENROUTER_API_KEY local)
   python3 -m spritemedic treat <case-dir> [--file mod.py] [--test-cmd "..."]
+  python3 -m spritemedic treat <case-dir> --files a.py,b.js   (multi-file,
+                                  Python+JS; tests auto-discovered, sandboxed)
+  python3 -m spritemedic fly-status --fly-app APP   (live read-only Fly
+                                  Machines API check; honest if unconfigured)
   python3 -m spritemedic watch --url URL [--fly-app APP] [--case-dir DIR]
                                [--interval N] [--checks N] [--redeploy]
                                [--execute-redeploy]
@@ -36,7 +40,7 @@ from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
-from .watch import watch
+from .watch import fly_status, watch
 from .web import serve
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -130,6 +134,9 @@ def main(argv=None) -> int:
         ap = argparse.ArgumentParser(prog="spritemedic treat")
         ap.add_argument("case_dir")
         ap.add_argument("--file", default="app.py", dest="target")
+        ap.add_argument("--files", default=None,
+                        help="comma-separated target files (multi-file, "
+                             "Python and/or JavaScript)")
         ap.add_argument("--test-cmd", default=None)
         ap.add_argument("--hermes", action="store_true",
                         help="consult Hermes Agent as planner first")
@@ -144,7 +151,10 @@ def main(argv=None) -> int:
             print(f"Bouncer: {why}")
             if not admitted:
                 return 1
+        targets = ([f.strip() for f in args.files.split(",") if f.strip()]
+                   if args.files else None)
         incident = treat_llm(Path(args.case_dir), target=args.target,
+                             targets=targets,
                              test_cmd=args.test_cmd, hermes=args.hermes)
         if incident.hermes:
             print(incident.hermes)
@@ -163,6 +173,7 @@ def main(argv=None) -> int:
         ap.add_argument("--fly-app", default=None)
         ap.add_argument("--case-dir", default=None)
         ap.add_argument("--file", default="app.py", dest="target")
+        ap.add_argument("--files", default=None)
         ap.add_argument("--test-cmd", default=None)
         ap.add_argument("--interval", type=int, default=60)
         ap.add_argument("--checks", type=int, default=1)
@@ -177,11 +188,21 @@ def main(argv=None) -> int:
                         case_dir=args.case_dir, interval=args.interval,
                         checks=args.checks, redeploy=args.redeploy,
                         execute_redeploy=args.execute_redeploy,
-                        target=args.target, test_cmd=args.test_cmd,
+                        target=args.target,
+                        targets=([f.strip() for f in args.files.split(",")
+                                  if f.strip()] if args.files else None),
+                        test_cmd=args.test_cmd,
                         approval_token=args.approval_token)
         for r in reports:
             print(json.dumps(r, indent=2))
         return 0 if all(r["healthy"] for r in reports) else 1
+    if argv and argv[0] == "fly-status":
+        ap = argparse.ArgumentParser(prog="spritemedic fly-status")
+        ap.add_argument("--fly-app", required=True)
+        args = ap.parse_args(argv[1:])
+        status = fly_status(args.fly_app)
+        print(json.dumps(status, indent=2))
+        return 0 if status["healthy"] else 1
     if argv and argv[0] == "bouncer":
         ap = argparse.ArgumentParser(prog="spritemedic bouncer")
         sub = ap.add_subparsers(dest="cmd", required=True)
@@ -230,7 +251,7 @@ def main(argv=None) -> int:
     print("Usage: python3 -m spritemedic demo [--sweater]|"
           "holdout [--hermes]|treat <case-dir> [--hermes] "
           "[--require-approval --approval-token T]|watch ...|"
-          "bouncer mint|verify|history|hermes-status|serve [port]")
+          "bouncer mint|verify|fly-status|history|hermes-status|serve [port]")
     return 2
 
 

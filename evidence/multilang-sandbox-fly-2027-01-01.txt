@@ -1,0 +1,14 @@
+SpriteMedic multi-file / JS / sandbox / Fly evidence, 1 Jan 2027
+(LLM replies below are canned good patches to exercise the loop
+deterministically; live-LLM holdout evidence is holdout-live-*.txt)
+
+Multi-file Python+JS incident repaired: True
+Repaired on attempt 1/3 (2 file(s): pricing.py, tax.js); patch.diff + PR_BODY.md written for human review. Tests verified sandboxed (bwrap+bwrap); test files hash-verified untouched.
+patch.diff files: ['+++ b/pricing.py', '+++ b/tax.js']
+
+Sandbox probe ok: True | mode: bwrap
+
+Fly live check (no token in this environment, stated honestly):
+{'app': 'myapp', 'configured': False, 'healthy': None, 'detail': 'no FLY_API_TOKEN or SPRITEMEDIC_FLY_GATEWAY configured; live Fly check not performed'}
+Fly client verified against local mock Machines API in tests
+(list/health/restart/auth/404); live call = fly-status with token.
