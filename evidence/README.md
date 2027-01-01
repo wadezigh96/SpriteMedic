@@ -12,7 +12,7 @@ Reproduce the demo yourself:
 
 ```
 python3 -m spritemedic demo
-python3 -m unittest discover -s tests -v   # 58 tests
+python3 -m unittest discover -s tests -v   # 64 tests
 ```
 
 The holdout needs an OpenRouter connector gateway (inside a Fly Sprite) or
@@ -20,3 +20,4 @@ a local `OPENROUTER_API_KEY`; without one it reports unavailable instead of
 faking a repair.
 - `bouncer-2027-01-01.txt` — capability-token gate live demo: mint, ADMITTED at the right door, DENIED at the wrong door and with no pass; 42 tests OK.
 - `multilang-sandbox-fly-2027-01-01.txt` — multi-file Python+JS repair verified by unittest + node --test under bubblewrap sandbox; Fly client mock-verified in tests, live check honestly not-configured in build env; 58 tests OK.
+- `box-read-2027-01-01.txt` — Box read input: list/search/download/fetch-case via connector gateway, verified against a fake Box gateway in tests (filename sanitization, honest not-configured); live read needs the gateway set inside the Sprite; 64 tests OK.

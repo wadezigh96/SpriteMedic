@@ -48,7 +48,7 @@ Optional strengthening: a Hermes Agent planner consult
 patch attempt, with honest fallback when Hermes is not installed.
 
 Prize lanes aimed at: Grand Prize / Second (best personal agent),
-Box partner prize (Box is load-bearing: the incident archive), and
+Box partner prize (Box is load-bearing both ways: `treat --from-box` reads the case from the owner's Box folder, repairs it, archives the bundle back — the read-work-upload flow from the Hackmas Box session), and
 Ugliest Sweater (ER-chart interface + `--sweater` mode).
 
 ## X post (ready to paste)
@@ -80,5 +80,5 @@ Code: github.com/wadezigh96/SpriteMedic
 - Snowglobe: chief-of-staff, GitHub+OpenRouter live pulse, sweater UI. Strong presentation; no repair/action loop, no holdout proof.
 - ShelfElf / Shelf Elf: GitHub patrol / voice book hunt, up to 4 connectors, tacky UI. Broad connectors; mock/patrol depth, no verified-action evidence.
 - Ugly Sweater Oracle: live GitHub connector on load, procedural sweater, cardwall publish. Best sweater; deliberately no LLM, no agent action beyond knitting.
-- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 59 tests, two connectors (Box lane $1,500).
+- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 64 tests, two connectors (Box lane $1,500).
 - Gap closed today: judge-first landing, 60-second tour, interactive bouncer door, honest connector-gateway status on page.

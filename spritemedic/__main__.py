@@ -15,6 +15,10 @@
   python3 -m spritemedic bouncer mint --scope approve-redeploy \
                                --resource fly:myapp [--ttl 300]
   python3 -m spritemedic history   past incidents remembered on this Sprite
+  python3 -m spritemedic box-list [--folder ID]   list a Box folder (read)
+  python3 -m spritemedic box-search QUERY         search Box files (read)
+  python3 -m spritemedic treat --from-box FOLDER_ID  fetch case from Box,
+                                  repair it, archive result back to Box
   python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
   python3 -m spritemedic serve            public demo web UI on $PORT
 
@@ -36,6 +40,7 @@ from pathlib import Path
 
 from .bouncer import mint as bouncer_mint, verify as bouncer_verify
 from .box_archive import archive_report
+from .box_input import BoxNotConfigured, fetch_case, list_folder, search_files
 from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
@@ -132,7 +137,9 @@ def main(argv=None) -> int:
         return 0 if repaired == len(incidents) else 1
     if argv and argv[0] == "treat":
         ap = argparse.ArgumentParser(prog="spritemedic treat")
-        ap.add_argument("case_dir")
+        ap.add_argument("case_dir", nargs="?", default=None)
+        ap.add_argument("--from-box", default=None, metavar="FOLDER_ID",
+                        help="fetch the case from this Box folder instead")
         ap.add_argument("--file", default="app.py", dest="target")
         ap.add_argument("--files", default=None,
                         help="comma-separated target files (multi-file, "
@@ -147,13 +154,26 @@ def main(argv=None) -> int:
         if args.require_approval:
             admitted, why = bouncer_verify(
                 args.approval_token or "", "approve-patch",
-                f"case:{Path(args.case_dir).name}")
+                f"case:{Path(args.case_dir).name if args.case_dir else args.from_box}")
             print(f"Bouncer: {why}")
             if not admitted:
                 return 1
         targets = ([f.strip() for f in args.files.split(",") if f.strip()]
                    if args.files else None)
-        incident = treat_llm(Path(args.case_dir), target=args.target,
+        case_path = Path(args.case_dir) if args.case_dir else None
+        tmp_ctx = None
+        if args.from_box:
+            tmp_ctx = tempfile.TemporaryDirectory(prefix="spritemedic-box-")
+            case_path = Path(tmp_ctx.name) / f"box-{args.from_box}"
+            try:
+                fetched = fetch_case(args.from_box, case_path)
+            except BoxNotConfigured as exc:
+                print(f"Box read: not configured ({exc})."); return 1
+            print(f"Box read: fetched {len(fetched)} file(s) from Box "
+                  f"folder {args.from_box}: {', '.join(sorted(fetched))}")
+        if case_path is None:
+            ap.error("treat needs a case-dir or --from-box FOLDER_ID")
+        incident = treat_llm(case_path, target=args.target,
                              targets=targets,
                              test_cmd=args.test_cmd, hermes=args.hermes)
         if incident.hermes:
@@ -234,6 +254,24 @@ def main(argv=None) -> int:
                   "without it; install Hermes alongside (or set "
                   "HERMES_BIN) to enable the planner consult.")
         return 0
+    if argv and argv[0] in ("box-list", "box-search"):
+        try:
+            if argv[0] == "box-list":
+                folder = argv[argv.index("--folder") + 1] \
+                    if "--folder" in argv else "0"
+                entries = list_folder(folder)
+            else:
+                if len(argv) < 2:
+                    print("Usage: box-search QUERY"); return 2
+                entries = search_files(" ".join(argv[1:]))
+        except BoxNotConfigured as exc:
+            print(f"Box read: not configured ({exc})."); return 1
+        for e in entries:
+            print(f"- [{e.get('type')}] {e.get('name')} "
+                  f"(id {e.get('id')}, {e.get('size', '?')} bytes)")
+        print(f"Box read: {len(entries)} entr(ies) via Sprites connector "
+              "(placeholder bearer; key never enters the Sprite).")
+        return 0
     if argv and argv[0] == "serve":
         serve(int(argv[1]) if len(argv)>1 else None)
         return 0
@@ -251,7 +289,8 @@ def main(argv=None) -> int:
     print("Usage: python3 -m spritemedic demo [--sweater]|"
           "holdout [--hermes]|treat <case-dir> [--hermes] "
           "[--require-approval --approval-token T]|watch ...|"
-          "bouncer mint|verify|fly-status|history|hermes-status|serve [port]")
+          "bouncer mint|verify|fly-status|history|hermes-status|"
+          "box-list|box-search|serve [port]")
     return 2
 
 

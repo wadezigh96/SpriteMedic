@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="59 tests passing" src="https://img.shields.io/badge/tests-59%20passing-brightgreen">
+  <img alt="64 tests passing" src="https://img.shields.io/badge/tests-64%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -85,8 +85,17 @@ flowchart LR
    and reports not-configured plainly when none is. Redeploy (restarting
    the app's machines) is dry-run by default and triple-gated (flag +
    env + bouncer pass), only after a test-verified repair.
-8. **Archive** — the incident report can be archived to Box through the
-   Sprites Box connector (`spritemedic/box_archive.py`).
+8. **Box, both ways** — read input from Box and archive results back,
+   through the Sprites Box connector (placeholder bearer; the gateway
+   injects the token, key never enters the Sprite):
+   `box-list` / `box-search` list and search the owner's Box files,
+   `treat --from-box FOLDER_ID` downloads a case (app + tests) from a Box
+   folder, repairs it, and archives the incident bundle back to Box
+   (`spritemedic/box_input.py` + `spritemedic/box_archive.py`). This is
+   the Box partner flow from the Hackmas Box session: agent reads files
+   from Box, does the work, uploads recommendations back. Downloads are
+   filename-sanitized and size/count-capped; without a gateway the read
+   path reports not-configured honestly.
 
 9. **Bouncer approval gate** — consequential actions sit behind a
    capability token (`spritemedic/bouncer.py`): the owner mints a
@@ -120,7 +129,7 @@ python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execu
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
 python3 -m spritemedic serve            # public demo web UI on $PORT (8080)
-python3 -m unittest discover -s tests -v  # 59 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 64 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -172,7 +181,7 @@ says so and leaves the incident for a human — it never fakes a repair.
   ADMITTED at the right door, DENIED at the wrong door / with no pass /
   on replay; redeploy execution denied without a pass and admitted
   with one (mocked Fly API in tests, stated honestly).
-- Test suite: 59/59. No dependencies beyond the Python standard library.
+- Test suite: 64/64. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal

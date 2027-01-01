@@ -1,0 +1,12 @@
+Box read input (1 Jan 2027)
+- spritemedic/box_input.py: list_folder, search_files, download_file,
+  fetch_case via Sprites Box connector gateway (placeholder bearer).
+- CLI: box-list, box-search, treat --from-box FOLDER_ID (fetch case from
+  Box, repair, archive bundle back to Box).
+- Verified: 5 new tests with a fake Box gateway (list/search/download,
+  case fetch filters non-case files, hostile ../../evil.py filename
+  sanitized into the case dir, not-configured reported honestly).
+  Suite 64/64 OK.
+- Honest limit: live Box read needs SPRITEMEDIC_BOX_GATEWAY set inside
+  the Sprite (connector detail page); not live-verified from the build
+  environment, which has no Box gateway. Archive-to-Box was live 1 Jan.
