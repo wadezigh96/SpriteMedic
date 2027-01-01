@@ -1,0 +1,91 @@
++--------------------------------------------------------------+
+| SpriteMedic ER chart: port                                   |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=1)                                |
+| DIAGNOSIS wrong-port                                         |
+| TREATMENT Read PORT from the environment instead of hardcodi |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+# SpriteMedic incident: port
+
+- Failure class: `wrong-port`
+- Evidence: `FAILED (failures=1)`
+- Repaired: yes
+- App tests after repair: pass
+- Fix: Read PORT from the environment instead of hardcoding it
+
+SpriteMedic proposes this repair as a tested patch; a human reviews and merges. Production is never changed automatically.
+
++--------------------------------------------------------------+
+| SpriteMedic ER chart: startup                                |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   KeyError: 'API_KEY'                                |
+| DIAGNOSIS startup-crash                                      |
+| TREATMENT Missing env var no longer crashes startup          |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+# SpriteMedic incident: startup
+
+- Failure class: `startup-crash`
+- Evidence: `KeyError: 'API_KEY'`
+- Repaired: yes
+- App tests after repair: pass
+- Fix: Missing env var no longer crashes startup
+
+SpriteMedic proposes this repair as a tested patch; a human reviews and merges. Production is never changed automatically.
+
++--------------------------------------------------------------+
+| SpriteMedic ER chart: memory                                 |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=1)                                |
+| DIAGNOSIS memory-growth                                      |
+| TREATMENT Bounded the unbounded cache (oldest entry evicted) |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+# SpriteMedic incident: memory
+
+- Failure class: `memory-growth`
+- Evidence: `FAILED (failures=1)`
+- Repaired: yes
+- App tests after repair: pass
+- Fix: Bounded the unbounded cache (oldest entry evicted)
+
+SpriteMedic proposes this repair as a tested patch; a human reviews and merges. Production is never changed automatically.
+
++--------------------------------------------------------------+
+| SpriteMedic ER chart: timeout                                |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=1)                                |
+| DIAGNOSIS missing-timeout                                    |
+| TREATMENT Added a 10s timeout so requests cannot hang foreve |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+# SpriteMedic incident: timeout
+
+- Failure class: `missing-timeout`
+- Evidence: `FAILED (failures=1)`
+- Repaired: yes
+- App tests after repair: pass
+- Fix: Added a 10s timeout so requests cannot hang forever
+
+SpriteMedic proposes this repair as a tested patch; a human reviews and merges. Production is never changed automatically.
+
++--------------------------------------------------------------+
+| SpriteMedic ER chart: sqli                                   |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=1)                                |
+| DIAGNOSIS sql-injection                                      |
+| TREATMENT Parameterized the SQL query (no string interpolati |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+# SpriteMedic incident: sqli
+
+- Failure class: `sql-injection`
+- Evidence: `FAILED (failures=1)`
+- Repaired: yes
+- App tests after repair: pass
+- Fix: Parameterized the SQL query (no string interpolation)
+
+SpriteMedic proposes this repair as a tested patch; a human reviews and merges. Production is never changed automatically.
+
+SpriteMedic demo: 5/5 known crashes reproduced, repaired, and verified by the app's own tests.

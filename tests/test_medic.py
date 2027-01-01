@@ -20,7 +20,7 @@ class MedicTest(unittest.TestCase):
     def test_report_and_recall(self):
         with tempfile.TemporaryDirectory() as tmp:
             inc = self.run_case("port", tmp)
-            self.assertIn("pull request", report_markdown(inc))
+            self.assertIn("tested patch", report_markdown(inc))
             shutil.rmtree(Path(tmp)/"port")
             inc2 = self.run_case("port", tmp)
             self.assertTrue(inc2.recalled)

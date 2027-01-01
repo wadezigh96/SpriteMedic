@@ -4,8 +4,8 @@ Runs anywhere Python runs; on Fly it lives inside a Sprite. The connector
 layer (incident memory / report archive) is injected, so the same core works
 with a Sprites connector on Fly and a local store in tests. Repairs are only
 kept when the app's own tests pass afterwards; otherwise the original source
-is restored and the incident is reported as unrepaired. SpriteMedic opens a
-pull request with the repair - it never merges or touches production itself.
+is restored and the incident is reported as unrepaired. SpriteMedic proposes the repair as a patch artifact for a human to
+review - it never merges or touches production itself.
 """
 from __future__ import annotations
 
@@ -169,7 +169,7 @@ def report_markdown(incident: Incident) -> str:
     if incident.recalled:
         lines += ["", "Similar past incidents recalled:",
                   *[f"- {r}" for r in incident.recalled]]
-    lines += ["", "SpriteMedic proposes this repair as a pull request; "
+    lines += ["", "SpriteMedic proposes this repair as a tested patch; "
               "a human reviews and merges. Production is never changed "
               "automatically."]
     return "\n".join(lines) + "\n"

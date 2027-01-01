@@ -1,0 +1,28 @@
++--------------------------------------------------------------+
+| SpriteMedic ER chart: pagination                             |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=3)                                |
+| DIAGNOSIS unseen bug (no hardcoded repair)                   |
+| TREATMENT Repaired on attempt 1/3; patch.diff + PR_BODY.md w |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+{'case': 'pagination', 'repaired': True, 'attempts': [{'n': 1, 'passed': True, 'error_tail': ''}], 'evidence': 'FAILED (failures=3)', 'note': 'Repaired on attempt 1/3; patch.diff + PR_BODY.md written for human review.'}
++--------------------------------------------------------------+
+| SpriteMedic ER chart: mutable_default                        |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (failures=1)                                |
+| DIAGNOSIS unseen bug (no hardcoded repair)                   |
+| TREATMENT Repaired on attempt 1/3; patch.diff + PR_BODY.md w |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+{'case': 'mutable_default', 'repaired': True, 'attempts': [{'n': 1, 'passed': True, 'error_tail': ''}], 'evidence': 'FAILED (failures=1)', 'note': 'Repaired on attempt 1/3; patch.diff + PR_BODY.md written for human review.'}
++--------------------------------------------------------------+
+| SpriteMedic ER chart: timezone                               |
+| VITALS    ____/\____/\____/\____  stable                     |
+| SYMPTOM   FAILED (errors=1)                                  |
+| DIAGNOSIS unseen bug (no hardcoded repair)                   |
+| TREATMENT Repaired on attempt 1/3; patch.diff + PR_BODY.md w |
+| STATUS    DISCHARGED - tests green, proposal ready for human |
++--------------------------------------------------------------+
+{'case': 'timezone', 'repaired': True, 'attempts': [{'n': 1, 'passed': True, 'error_tail': ''}], 'evidence': 'FAILED (errors=1)', 'note': 'Repaired on attempt 1/3; patch.diff + PR_BODY.md written for human review.'}
+SpriteMedic holdout live: 3/3 unseen bugs repaired, verified by app tests. OpenRouter cost $0.002069

@@ -1,41 +1,71 @@
 # SpriteMedic
 
-A personal on-call agent that lives on a Fly Sprite: it watches your Fly app,
-reproduces a crash inside its own Sprite, fixes it, runs the tests, and opens
-a tested pull request — so a solo developer gets an on-call teammate without
-opening a terminal.
+**My on-call teammate who lives on a Fly Sprite.** While I sleep it
+reproduces a failing test it has never seen, asks an LLM through the
+OpenRouter connector (the key never enters the Sprite) for a patch, rolls
+back failed attempts, and only proposes a repair its own test run verified —
+with the incident chart archived to Box.
 
-Built during Fly.io Hack-mas (26 Dec 2026 – 1 Jan 2027).
+Built during Fly.io Hack-mas (26 Dec 2026 – 1 Jan 2027), solo.
+
+## Why a Sprite + connectors
+The agent runs inside its own Fly Sprite, so reproduction happens in an
+isolated environment, not on my laptop or production. Connector gateways
+inject credentials: this code sends a placeholder bearer and never sees the
+real OpenRouter or Box keys. That is the security story — an autonomous
+repair agent that holds no secrets.
 
 ## How it works
-1. **Reproduce** — run the app's own tests in the Sprite; a failure is the incident.
-2. **Diagnose** — classify the failure (wrong port, startup crash, memory growth, missing timeout, SQL injection).
-3. **Recall** — check incident memory for a similar past crash and its proven fix
-   (connector-backed on Fly; local store as fallback).
-4. **Repair** — apply a small, reviewable source fix.
-5. **Verify** — keep the repair only if the app's tests pass; otherwise restore
-   the original and report honestly.
-6. **Propose** — open a pull request with the incident report. A human merges;
-   production is never changed automatically.
+1. **Reproduce** — run the app's own tests; a failure is the incident.
+2. **Known classes, offline** — five crash classes (wrong port, startup
+   crash, memory growth, missing timeout, SQL injection) have small,
+   reviewable deterministic repairs. No LLM, no network.
+3. **Unseen bugs, LLM loop** — anything else goes to the LLM repair loop:
+   source + tests + failure output go through the OpenRouter connector, the
+   candidate patch is applied, tests run again. A failed candidate is
+   **rolled back to the checkpoint** and retried (max 3) with the new error.
+4. **Verify** — a repair is kept only if the app's own tests pass.
+   Otherwise the original is restored and the incident is reported honestly.
+5. **Propose, never merge** — output is `patch.diff` + `PR_BODY.md` for a
+   human to review and open as a PR. Production is never changed
+   automatically, and SpriteMedic does not claim to open PRs itself.
+6. **Archive** — the incident report can be archived to Box through the
+   Sprites Box connector (`spritemedic/box_archive.py`).
 
-## Run the demo
-```
-python3 -m spritemedic demo
-```
-Treats all three crash cases in a temp folder and prints the incident
-reports. This is the command to run inside a Fly Sprite.
+Terminal output is an ER chart (vitals / symptom / diagnosis / treatment /
+discharge) — memorable, and every line is real incident data.
 
-## Run the tests
+## Run it
 ```
-python3 -m unittest discover -s tests -v
+python3 -m spritemedic demo     # 5 known crashes, offline repairs
+python3 -m spritemedic holdout  # 3 unseen bugs via the LLM loop
+python3 -m spritemedic treat <case-dir>   # your own app.py + test_app.py
+python3 -m unittest discover -s tests -v  # 13 tests, stdlib only
 ```
-No dependencies beyond the Python standard library.
+For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
+connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
+`OPENROUTER_API_KEY` for local development only. With neither set, the loop
+says so and leaves the incident for a human — it never fakes a repair.
 
-## Status
-Proven inside a real Fly Sprite on 30 Dec 2026: the demo reproduced,
-repaired, and test-verified all five crashes (5/5) in the Sprite, and the
-OpenRouter connector was called from inside it. Test suite: 8/8.
-Connectors proven from inside the Sprite: OpenRouter (called 30 Dec 2026)
-and Box — on 1 Jan 2027 SpriteMedic archived a real incident report
-(`spritemedic-incident-report.txt`, the 3/3 demo output) to Box through
-the Sprites Box connector gateway.
+## Measured results (evidence/ in this repo)
+- **Known classes:** demo 5/5 reproduced, repaired, test-verified
+  (`evidence/demo-2027-01-01.txt`), including inside a real Fly Sprite on
+  30 Dec 2026.
+- **Unseen holdout:** 3/3 bugs with *no* hardcoded repair (off-by-one
+  pagination, mutable default argument, naive/aware timezone) repaired by
+  the LLM loop on attempt 1 and verified by the apps' own tests, live run
+  1 Jan 2027 (`evidence/holdout-live-2027-01-01.txt`). The deterministic
+  repairs provably cannot fix these — that is a test in the suite.
+- **Connectors from inside the Sprite:** OpenRouter called 30 Dec 2026;
+  Box archived a real incident report
+  (`spritemedic-incident-report.txt`, the then-3/3 demo output) on
+  1 Jan 2027 through the Sprites Box connector gateway.
+- Test suite: 13/13. No dependencies beyond the Python standard library.
+
+## Honest limits
+- Scope today: small, reproducible, test-covered Python bugs. Passing tests
+  is evidence, not proof of correctness — a human reviews every patch.
+- It does not watch a live Fly app or redeploy anything; it treats a case
+  folder (app + tests) you give it, inside the Sprite.
+- LLM patches can be wrong; that is why rollback, retry limits, and
+  human review exist.
