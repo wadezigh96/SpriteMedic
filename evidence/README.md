@@ -18,3 +18,4 @@ python3 -m unittest discover -s tests -v   # 33 tests
 The holdout needs an OpenRouter connector gateway (inside a Fly Sprite) or
 a local `OPENROUTER_API_KEY`; without one it reports unavailable instead of
 faking a repair.
+- `bouncer-2027-01-01.txt` — capability-token gate live demo: mint, ADMITTED at the right door, DENIED at the wrong door and with no pass; 42 tests OK.

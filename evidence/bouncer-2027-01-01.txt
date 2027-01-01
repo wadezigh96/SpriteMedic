@@ -1,0 +1,14 @@
+# Bouncer capability-token gate — live demo 2027-01-01
+$ spritemedic bouncer mint --scope approve-redeploy --resource fly:myapp --ttl 300
+sm1.eyJleHAiOjE3OTg3NzE5MTcsImlhdCI6MTc5ODc3MTYxNywianRpIjoiY2Q2MTc5N2JkZTU4YzBiOSIsInJlc291cmNlIjoiZmx5Om15YXBwIiwic2NvcGUiOlsiYXBwcm92ZS1yZWRlcGxveSJdLCJzdWIiOiJvd25lciIsInYiOjF9.0XklVDTZzjgVYddT39co9SMKiFMvYBY_0DGs_7E-Dg4
+$ spritemedic bouncer verify (right door)
+Bouncer: ADMITTED: approve-redeploy on fly:myapp (pass cd61797bde58c0b9, expires in 299s) (check only; pass not consumed)
+$ spritemedic bouncer verify (wrong door fly:other)
+Bouncer: DENIED: pass is for 'fly:myapp', not 'fly:other' (check only; pass not consumed)
+$ spritemedic treat cases_holdout/pagination --require-approval (no pass)
+Bouncer: DENIED: no capability token presented
+$ unittest discover
+Ran 42 tests
+OK
+Bouncer: DENIED: no capability token presented
+SpriteMedic memory on this Sprite: 0 incident(s), 0 repaired, classes: none yet

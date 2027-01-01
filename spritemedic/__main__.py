@@ -8,6 +8,8 @@
   python3 -m spritemedic watch --url URL [--fly-app APP] [--case-dir DIR]
                                [--interval N] [--checks N] [--redeploy]
                                [--execute-redeploy]
+  python3 -m spritemedic bouncer mint --scope approve-redeploy \
+                               --resource fly:myapp [--ttl 300]
   python3 -m spritemedic history   past incidents remembered on this Sprite
   python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
 
@@ -27,6 +29,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .bouncer import mint as bouncer_mint, verify as bouncer_verify
 from .box_archive import archive_report
 from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
@@ -128,7 +131,17 @@ def main(argv=None) -> int:
         ap.add_argument("--test-cmd", default=None)
         ap.add_argument("--hermes", action="store_true",
                         help="consult Hermes Agent as planner first")
+        ap.add_argument("--require-approval", action="store_true",
+                        help="bouncer gate: demand an approve-patch pass")
+        ap.add_argument("--approval-token", default=None)
         args = ap.parse_args(argv[1:])
+        if args.require_approval:
+            admitted, why = bouncer_verify(
+                args.approval_token or "", "approve-patch",
+                f"case:{Path(args.case_dir).name}")
+            print(f"Bouncer: {why}")
+            if not admitted:
+                return 1
         incident = treat_llm(Path(args.case_dir), target=args.target,
                              test_cmd=args.test_cmd, hermes=args.hermes)
         if incident.hermes:
@@ -153,6 +166,8 @@ def main(argv=None) -> int:
         ap.add_argument("--checks", type=int, default=1)
         ap.add_argument("--redeploy", action="store_true")
         ap.add_argument("--execute-redeploy", action="store_true")
+        ap.add_argument("--approval-token", default=None,
+                        help="bouncer pass for approve-redeploy")
         args = ap.parse_args(argv[1:])
         if not args.url and not args.fly_app:
             ap.error("watch needs --url and/or --fly-app")
@@ -160,10 +175,31 @@ def main(argv=None) -> int:
                         case_dir=args.case_dir, interval=args.interval,
                         checks=args.checks, redeploy=args.redeploy,
                         execute_redeploy=args.execute_redeploy,
-                        target=args.target, test_cmd=args.test_cmd)
+                        target=args.target, test_cmd=args.test_cmd,
+                        approval_token=args.approval_token)
         for r in reports:
             print(json.dumps(r, indent=2))
         return 0 if all(r["healthy"] for r in reports) else 1
+    if argv and argv[0] == "bouncer":
+        ap = argparse.ArgumentParser(prog="spritemedic bouncer")
+        sub = ap.add_subparsers(dest="cmd", required=True)
+        m = sub.add_parser("mint"); m.add_argument("--scope", required=True)
+        m.add_argument("--resource", required=True)
+        m.add_argument("--ttl", type=int, default=300)
+        v = sub.add_parser("verify"); v.add_argument("--token", required=True)
+        v.add_argument("--scope", required=True)
+        v.add_argument("--resource", required=True)
+        args = ap.parse_args(argv[1:])
+        if args.cmd == "mint":
+            try:
+                print(bouncer_mint(args.scope, args.resource, ttl=args.ttl))
+            except ValueError as exc:
+                print(f"Bouncer: {exc}"); return 1
+            return 0
+        admitted, why = bouncer_verify(args.token, args.scope,
+                                       args.resource, consume=False)
+        print(f"Bouncer: {why} (check only; pass not consumed)")
+        return 0 if admitted else 1
     if argv == ["hermes-status"]:
         st = hermes_status()
         if st["installed"]:
@@ -187,8 +223,9 @@ def main(argv=None) -> int:
                   f"({i.get('kind')}): {i.get('fix_summary', '')[:80]}")
         return 0
     print("Usage: python3 -m spritemedic demo [--sweater]|"
-          "holdout [--hermes]|treat <case-dir> [--hermes]|"
-          "watch ...|history|hermes-status")
+          "holdout [--hermes]|treat <case-dir> [--hermes] "
+          "[--require-approval --approval-token T]|watch ...|"
+          "bouncer mint|verify|history|hermes-status")
     return 2
 
 

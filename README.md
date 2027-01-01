@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="33 tests passing" src="https://img.shields.io/badge/tests-33%20passing-brightgreen">
+  <img alt="42 tests passing" src="https://img.shields.io/badge/tests-42%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -44,7 +44,9 @@ flowchart LR
     H --> E
     G -- yes --> I[patch.diff + PR_BODY.md]
     D --> I
-    I --> J[Human review]
+    I --> J{Bouncer pass?<br/>scoped, expiring, single-use}
+    J -- no token, no entry --> X[DENIED, fail-closed]
+    J -- ADMITTED --> Y[Human-approved action]
     I --> K[ER chart archived to Box]
 ```
 
@@ -79,6 +81,19 @@ flowchart LR
 8. **Archive** — the incident report can be archived to Box through the
    Sprites Box connector (`spritemedic/box_archive.py`).
 
+9. **Bouncer approval gate** — consequential actions sit behind a
+   capability token (`spritemedic/bouncer.py`): the owner mints a
+   short-lived (default 5 min, hard cap 1 h), single-use pass scoped to
+   one action on one resource (`approve-patch` on `case:<name>`,
+   `approve-redeploy` on `fly:<app>`), HMAC-SHA256-signed with an
+   owner-held secret. Verification is fail-closed — no secret, bad
+   signature, expired, wrong scope/door, or a replayed pass all DENY —
+   and spent passes are remembered on the Sprite disk. Redeploy
+   execution now needs all three keys: `--execute-redeploy`,
+   `SPRITEMEDIC_ALLOW_REDEPLOY=1`, and an admitted bouncer pass
+   (dry-runs peek without consuming it). `treat --require-approval`
+   puts the same door in front of a repair run. No token, no entry.
+
 Terminal output is an ER chart (vitals / symptom / diagnosis / treatment /
 discharge) — memorable, and every line is real incident data.
 
@@ -90,9 +105,11 @@ python3 -m spritemedic treat <case-dir>   # your own case folder
 python3 -m spritemedic treat <dir> --file billing.py --test-cmd "python3 -m pytest -q"
 python3 -m spritemedic watch --url https://myapp.fly.dev/health --case-dir <dir> --checks 12 --interval 300
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy   # dry-run redeploy
+python3 -m spritemedic bouncer mint --scope approve-redeploy --resource fly:myapp
+python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execute-redeploy --approval-token <pass>
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
-python3 -m unittest discover -s tests -v  # 33 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 42 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -115,7 +132,7 @@ says so and leaves the incident for a human — it never fakes a repair.
 - **Persistent memory + Box wiring (1 Jan 2027):** demo records incidents
   to the Sprite disk, a second run recalls them, `history` lists them;
   every run archives the incident bundle to Box when the connector
-  gateway is configured and says so honestly when it is not (33 tests).
+  gateway is configured and says so honestly when it is not (42 tests).
 - **Watch + safety (1 Jan 2027):** HTTP watch verified live against a
   local server (500 detected, 200 healthy), safety gate rejects an
   `os.system` candidate before it runs, redeploy dry-run prints the exact
@@ -129,7 +146,12 @@ says so and leaves the incident for a human — it never fakes a repair.
   (`python3 -m spritemedic hermes-status` checks installation). The
   integration is covered by tests using a fake binary implementing the
   real CLI contract; no live Hermes run is claimed in this repo.
-- Test suite: 33/33. No dependencies beyond the Python standard library.
+- **Bouncer gate (1 Jan 2027):** capability-token approval implemented
+  and live-demonstrated (`evidence/bouncer-2027-01-01.txt`): mint →
+  ADMITTED at the right door, DENIED at the wrong door / with no pass /
+  on replay; redeploy execution denied without a pass and admitted
+  with one (mocked Fly API in tests, stated honestly).
+- Test suite: 42/42. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal
@@ -138,7 +160,7 @@ personal on-call agent with **persistent incident memory on the Sprite
 disk** (survives sleeps; `history` shows it, recall feeds later repairs),
 **two connectors with keys off-Sprite** (OpenRouter repair loop, Box
 incident archive — wired into every run, honest skip when no gateway),
-built solo during 26 Dec–1 Jan, optional Hermes Agent planner consult as a second opinion, ER-chart interface (`--sweater` for the
+built solo during 26 Dec–1 Jan, a bouncer capability-token approval gate (scoped, expiring, single-use, fail-closed) in front of consequential actions, optional Hermes Agent planner consult as a second opinion, ER-chart interface (`--sweater` for the
 Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
 
 ## Honest limits
@@ -151,7 +173,7 @@ Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
 - Watch is real for HTTP health checks (verified) and implemented for
   the Fly Machines API, but the Fly API paths were **not live-verified**
   in the build environment (no Fly token there); redeploy is dry-run
-  unless a human opens both gates. It restarts machines; it does not
+  unless a human opens all three gates (flag, env, bouncer pass). It restarts machines; it does not
   build or ship a new image.
 - The safety gate is a denylist, not a sandbox: it blocks known escape
   hatches, but determined malicious code has other paths. The real

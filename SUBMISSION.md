@@ -5,8 +5,10 @@ SpriteMedic is my personal on-call agent living on a Fly Sprite: while I
 sleep it reproduces a failing test it has never seen, asks an LLM through
 the OpenRouter Sprites connector (the key never enters the Sprite), rolls
 back failed patches, and only proposes repairs its own test run verified.
-Every incident is remembered on the Sprite disk across sleeps and the
-incident bundle is archived to Box through the Sprites connector.
+Every incident is remembered on the Sprite disk across sleeps, the
+incident bundle is archived to Box through the Sprites connector, and
+consequential actions need a bouncer pass — a scoped, expiring,
+single-use capability token; no token, no entry.
 
 ## How it maps to the published Hack-mas criteria
 Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
@@ -23,6 +25,13 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
    `demo --sweater` then one holdout case.
 5. **Submit code link + demo + 1–2 sentences before midnight PST 1 Jan.**
 
+Approval safety: a bouncer capability-token gate
+(`spritemedic/bouncer.py`) fronts redeploy execution and
+approval-required repairs — HMAC-signed, scoped to one action on one
+resource, minutes-long expiry, single-use with replay memory on the
+Sprite disk, fail-closed on every mismatch. Human review is a visible
+feature, not a footnote.
+
 Optional strengthening: a Hermes Agent planner consult
 (`treat --hermes`) adds a second-opinion diagnosis/strategy before the
 patch attempt, with honest fallback when Hermes is not installed.
@@ -36,10 +45,12 @@ SpriteMedic is my on-call teammate living on a Fly Sprite 🩺 While I sleep
 it reproduces a failing test it has never seen, asks an LLM via the
 OpenRouter connector (key never enters the Sprite), rolls back failed
 patches, and only proposes repairs its own tests verified. Unseen-bug
-holdout: 3/3. @flydotio #Hackmas github.com/wadezigh96/SpriteMedic
+holdout: 3/3. Redeploys need a bouncer pass — no token, no entry.
+@flydotio #Hackmas github.com/wadezigh96/SpriteMedic
 
 ## 45-second demo script
 1. `python3 -m spritemedic demo --sweater` — sweater, then 5 ER charts 5/5.
 2. `python3 -m spritemedic history` — it remembers past incidents.
 3. One holdout case: red test → LLM patch via connector → green → chart.
-4. Show `evidence/` logs + Box archive line.
+4. Bouncer: mint a pass, ADMITTED at the right door, DENIED wrong door.
+5. Show `evidence/` logs + Box archive line.

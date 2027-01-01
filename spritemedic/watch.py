@@ -10,10 +10,11 @@ Two health sources:
 
 On an unhealthy check with a case folder configured, watch runs the
 repair loop and produces the usual patch proposal. Redeploy (restarting
-the app's Fly machines) is double-gated and dry-run by default: it only
-executes with execute_redeploy=True AND SPRITEMEDIC_ALLOW_REDEPLOY=1 in
-the environment, and only after a test-verified repair. A human turning
-both keys is the approval; SpriteMedic never redeploys on its own.
+the app's Fly machines) is triple-gated and dry-run by default: it only
+executes with execute_redeploy=True AND SPRITEMEDIC_ALLOW_REDEPLOY=1
+AND a valid single-use bouncer capability pass (approve-redeploy on
+fly:<app>, see spritemedic/bouncer.py), and only after a test-verified
+repair. No token, no entry; SpriteMedic never redeploys on its own.
 
 Honest status: the HTTP watch is verified against a local server in the
 test suite. The Fly API paths are implemented against the documented
@@ -29,6 +30,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from .bouncer import verify as bouncer_verify
 from .llm_repair import treat_llm
 
 FLY_API = "https://api.machines.dev/v1"
@@ -89,7 +91,8 @@ def fly_restart(app: str, machine_id: str, dry_run: bool = True) -> str:
 def watch_once(url: str | None = None, fly_app: str | None = None,
                case_dir: Path | None = None, redeploy: bool = False,
                execute_redeploy: bool = False, llm_call=None,
-               target: str = "app.py", test_cmd: str | None = None) -> dict:
+               target: str = "app.py", test_cmd: str | None = None,
+               approval_token: str | None = None) -> dict:
     """One health check; on failure, treat the case folder if given."""
     checks = []
     if url:
@@ -108,7 +111,17 @@ def watch_once(url: str | None = None, fly_app: str | None = None,
                          target=target, test_cmd=test_cmd)
     report["incident"] = incident.to_dict()
     if redeploy and incident.repaired and fly_app:
-        if execute_redeploy and os.environ.get("SPRITEMEDIC_ALLOW_REDEPLOY") == "1":
+        # Peek without consuming: a dry-run must not burn the pass.
+        admitted, why = bouncer_verify(approval_token or "",
+                                       "approve-redeploy",
+                                       f"fly:{fly_app}", consume=False)
+        if execute_redeploy and os.environ.get("SPRITEMEDIC_ALLOW_REDEPLOY") == "1" and admitted:
+            admitted, why = bouncer_verify(approval_token or "",
+                                           "approve-redeploy",
+                                           f"fly:{fly_app}")  # consume
+            if not admitted:
+                report["redeploy"] = [f"redeploy NOT executed: {why}"]
+                return report
             machines = fly_machines(fly_app)
             report["redeploy"] = [fly_restart(fly_app, m["id"], dry_run=False)
                                   for m in machines]
@@ -121,7 +134,8 @@ def watch_once(url: str | None = None, fly_app: str | None = None,
             report["redeploy"] = [fly_restart(fly_app, i, dry_run=True)
                                   for i in ids] + [
                 "redeploy NOT executed: needs --execute-redeploy AND "
-                "SPRITEMEDIC_ALLOW_REDEPLOY=1 (double gate)"]
+                "SPRITEMEDIC_ALLOW_REDEPLOY=1 AND a bouncer pass "
+                f"(approve-redeploy on fly:{fly_app}); bouncer said: {why}"]
     return report
 
 
