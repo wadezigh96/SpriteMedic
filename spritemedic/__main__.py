@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 from .box_archive import archive_report
+from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
@@ -74,14 +75,14 @@ def demo(cases_dir: Path = CASES, memory_file: Path | None = None) -> list:
 
 
 def holdout(cases_dir: Path = HOLDOUT, llm_call=None,
-            memory_file: Path | None = None) -> list:
+            memory_file: Path | None = None, hermes: bool = False) -> list:
     incidents = []
     memory = LocalMemory(memory_file or memory_path())
     with tempfile.TemporaryDirectory(prefix="spritemedic-holdout-") as tmp:
         for name in HOLDOUT_ORDER:
             dst = Path(tmp) / name
             shutil.copytree(cases_dir / name, dst)
-            incident = treat_llm(dst, llm_call=llm_call)
+            incident = treat_llm(dst, llm_call=llm_call, hermes=hermes)
             incidents.append(incident)
             memory.remember({"case": incident.case,
                              "kind": f"unseen:{incident.case}",
@@ -106,8 +107,8 @@ def main(argv=None) -> int:
               "reproduced, repaired, and verified by the app's own tests.")
         print(_archive_line("\n".join(report_markdown(i) for i in incidents)))
         return 0 if repaired == len(incidents) else 1
-    if argv == ["holdout"]:
-        incidents = holdout()
+    if argv in (["holdout"], ["holdout", "--hermes"]):
+        incidents = holdout(hermes="--hermes" in argv)
         for i in incidents:
             print(er_chart(i.case, i.evidence,
                            "unseen bug (no hardcoded repair)",
@@ -125,9 +126,13 @@ def main(argv=None) -> int:
         ap.add_argument("case_dir")
         ap.add_argument("--file", default="app.py", dest="target")
         ap.add_argument("--test-cmd", default=None)
+        ap.add_argument("--hermes", action="store_true",
+                        help="consult Hermes Agent as planner first")
         args = ap.parse_args(argv[1:])
         incident = treat_llm(Path(args.case_dir), target=args.target,
-                             test_cmd=args.test_cmd)
+                             test_cmd=args.test_cmd, hermes=args.hermes)
+        if incident.hermes:
+            print(incident.hermes)
         print(er_chart(incident.case, incident.evidence, "unseen bug",
                        incident.note, incident.repaired))
         LocalMemory(memory_path()).remember(
@@ -159,6 +164,17 @@ def main(argv=None) -> int:
         for r in reports:
             print(json.dumps(r, indent=2))
         return 0 if all(r["healthy"] for r in reports) else 1
+    if argv == ["hermes-status"]:
+        st = hermes_status()
+        if st["installed"]:
+            print(f"Hermes Agent: installed at {st['binary']} "
+                  f"(consult model {st['model']}). "
+                  "Use --hermes on treat/holdout.")
+        else:
+            print("Hermes Agent: not installed here. SpriteMedic runs "
+                  "without it; install Hermes alongside (or set "
+                  "HERMES_BIN) to enable the planner consult.")
+        return 0
     if argv == ["history"]:
         memory = LocalMemory(memory_path())
         stats = memory.stats()
@@ -170,8 +186,9 @@ def main(argv=None) -> int:
             print(f"- [{mark}] {i.get('ts', '?')[:19]} {i.get('case')} "
                   f"({i.get('kind')}): {i.get('fix_summary', '')[:80]}")
         return 0
-    print("Usage: python3 -m spritemedic demo [--sweater]|holdout|"
-          "treat <case-dir>|watch ...|history")
+    print("Usage: python3 -m spritemedic demo [--sweater]|"
+          "holdout [--hermes]|treat <case-dir> [--hermes]|"
+          "watch ...|history|hermes-status")
     return 2
 
 

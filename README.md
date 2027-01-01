@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="28 tests passing" src="https://img.shields.io/badge/tests-28%20passing-brightgreen">
+  <img alt="33 tests passing" src="https://img.shields.io/badge/tests-33%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -92,7 +92,7 @@ python3 -m spritemedic watch --url https://myapp.fly.dev/health --case-dir <dir>
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy   # dry-run redeploy
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
-python3 -m unittest discover -s tests -v  # 28 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 33 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -115,12 +115,21 @@ says so and leaves the incident for a human — it never fakes a repair.
 - **Persistent memory + Box wiring (1 Jan 2027):** demo records incidents
   to the Sprite disk, a second run recalls them, `history` lists them;
   every run archives the incident bundle to Box when the connector
-  gateway is configured and says so honestly when it is not (28 tests).
+  gateway is configured and says so honestly when it is not (33 tests).
 - **Watch + safety (1 Jan 2027):** HTTP watch verified live against a
   local server (500 detected, 200 healthy), safety gate rejects an
   `os.system` candidate before it runs, redeploy dry-run prints the exact
   Fly API request (`evidence/watch-safety-2027-01-01.txt`).
-- Test suite: 28/28. No dependencies beyond the Python standard library.
+- **Hermes planner consult (1 Jan 2027):** optional second opinion via
+  Hermes Agent's one-shot CLI (`treat --hermes` / `holdout --hermes`):
+  Hermes returns a structured diagnosis + strategy that is injected into
+  the patch prompt; it never writes code and never bypasses the safety
+  gate or test verification. Missing/timing-out/unparseable Hermes is
+  reported honestly and the loop proceeds without it
+  (`python3 -m spritemedic hermes-status` checks installation). The
+  integration is covered by tests using a fake binary implementing the
+  real CLI contract; no live Hermes run is claimed in this repo.
+- Test suite: 33/33. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal
@@ -129,7 +138,7 @@ personal on-call agent with **persistent incident memory on the Sprite
 disk** (survives sleeps; `history` shows it, recall feeds later repairs),
 **two connectors with keys off-Sprite** (OpenRouter repair loop, Box
 incident archive — wired into every run, honest skip when no gateway),
-built solo during 26 Dec–1 Jan, ER-chart interface (`--sweater` for the
+built solo during 26 Dec–1 Jan, optional Hermes Agent planner consult as a second opinion, ER-chart interface (`--sweater` for the
 Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
 
 ## Honest limits

@@ -29,6 +29,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .hermes_bridge import consult_hermes
 from .medic import run_tests
 from .safety import check_candidate
 
@@ -64,11 +65,13 @@ class LLMIncident:
     attempts: list = field(default_factory=list)
     evidence: str = ""
     note: str = ""
+    hermes: str = ""          # Hermes consult outcome, stated honestly
 
     def to_dict(self):
         return {"case": self.case, "repaired": self.repaired,
                 "attempts": [vars(a) for a in self.attempts],
-                "evidence": self.evidence, "note": self.note}
+                "evidence": self.evidence, "note": self.note,
+                "hermes": self.hermes}
 
 
 def llm_available() -> bool:
@@ -119,7 +122,8 @@ def _context(case_dir: Path, target: str) -> str:
 
 def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None,
               target: str = "app.py",
-              test_cmd: str | None = None) -> LLMIncident:
+              test_cmd: str | None = None,
+              hermes: bool = False, hermes_consult=None) -> LLMIncident:
     """Reproduce -> LLM patch -> safety gate -> verify, rollback + retry."""
     case_dir = Path(case_dir)
     app = case_dir / target
@@ -143,11 +147,23 @@ def treat_llm(case_dir: Path, max_attempts: int = 3, llm_call=None,
         return incident
     llm_call = llm_call or call_llm
 
+    hermes_block = ""
+    if hermes:
+        plan = (hermes_consult or consult_hermes)(target, original, output)
+        if plan.available:
+            hermes_block = plan.prompt_block()
+            incident.hermes = (f"Hermes planner consulted: {plan.diagnosis} "
+                               f"Strategy: {plan.strategy}")
+        else:
+            incident.hermes = (f"Hermes consult unavailable ({plan.reason}); "
+                               "repair loop proceeded without it.")
+
     prev = ""
     for n in range(1, max_attempts + 1):
         prompt = PROMPT.format(target=target, context=_context(case_dir, target),
                                source=original, test=test_src, attempt=n,
-                               output=output[-1500:], prev=prev)
+                               output=output[-1500:],
+                               prev=hermes_block + prev)
         try:
             candidate = extract_code(llm_call(prompt))
         except Exception as exc:                    # connector/network failure
@@ -200,6 +216,7 @@ def _write_proposal(case_dir: Path, target: str, original: str, fixed: str,
         "eval/file-writes, public names preserved, bounded diff).\n"
         "- Verified by the app's own test suite after the patch; test "
         "files hash-verified untouched.\n"
-        "- Passing tests is evidence, not proof of correctness. "
+        + (f"- {incident.hermes}\n" if incident.hermes else "")
+        + "- Passing tests is evidence, not proof of correctness. "
         "A human reviews and merges; production is never changed "
         "automatically.\n\n```diff\n" + diff + "```\n")

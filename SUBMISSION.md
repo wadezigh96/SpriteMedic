@@ -23,6 +23,10 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
    `demo --sweater` then one holdout case.
 5. **Submit code link + demo + 1–2 sentences before midnight PST 1 Jan.**
 
+Optional strengthening: a Hermes Agent planner consult
+(`treat --hermes`) adds a second-opinion diagnosis/strategy before the
+patch attempt, with honest fallback when Hermes is not installed.
+
 Prize lanes aimed at: Grand Prize / Second (best personal agent),
 Box partner prize (Box is load-bearing: the incident archive), and
 Ugliest Sweater (ER-chart interface + `--sweater` mode).
