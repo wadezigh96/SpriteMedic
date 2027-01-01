@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="73 tests passing" src="https://img.shields.io/badge/tests-73%20passing-brightgreen">
+  <img alt="74 tests passing" src="https://img.shields.io/badge/tests-74%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -48,6 +48,11 @@ flowchart LR
     J -- no token, no entry --> X[DENIED, fail-closed]
     J -- ADMITTED --> Y[Human-approved action]
     I --> K[ER chart archived to Box]
+    BOX[Box connector: read case] --> A
+    P[Pinecone connector: recall similar incidents] --> E
+    I --> P
+    V[Deepgram connector: voice note] --> A
+    I --> V2[Deepgram TTS discharge summary]
 ```
 
 ## How it works
@@ -144,10 +149,15 @@ python3 -m spritemedic watch --url https://myapp.fly.dev/health --case-dir <dir>
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy   # dry-run redeploy
 python3 -m spritemedic bouncer mint --scope approve-redeploy --resource fly:myapp
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execute-redeploy --approval-token <pass>
+python3 -m spritemedic box-list         # list owner's Box files via connector
+python3 -m spritemedic treat --from-box FOLDER_ID  # read case from Box, archive back
+python3 -m spritemedic pinecone-recall "KeyError on checkout"  # similar past incidents
+python3 -m spritemedic voice-report note.wav   # Deepgram STT -> repair ticket
+python3 -m spritemedic voice-speak "port fixed, tests green"   # Deepgram TTS
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
 python3 -m spritemedic serve            # public demo web UI on $PORT (8080)
-python3 -m unittest discover -s tests -v  # 73 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 74 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -166,7 +176,16 @@ says so and leaves the incident for a human — it never fakes a repair.
 - **Connectors from inside the Sprite:** OpenRouter called 30 Dec 2026;
   Box archived a real incident report
   (`spritemedic-incident-report.txt`, the then-3/3 demo output) on
-  1 Jan 2027 through the Sprites Box connector gateway.
+  1 Jan 2027 through the Sprites Box connector gateway. On 1 Jan 2027
+  all four connectors (OpenRouter, Box, Pinecone, Deepgram) were
+  authorized for the `spritemedic` Sprite, gateway envs set on the
+  service, and each connector's dashboard test passed from that Sprite;
+  the public demo's `/api/status` reports all four gateways configured.
+  Functional live calls claimed: OpenRouter repair loop and Box
+  archive. Pinecone/Deepgram functional paths are verified against
+  fake gateways in tests (`evidence/pinecone-memory-2027-01-01.txt`,
+  `evidence/deepgram-voice-2027-01-01.txt`) — no live upsert/transcript
+  is claimed yet.
 - **Persistent memory + Box wiring (1 Jan 2027):** demo records incidents
   to the Sprite disk, a second run recalls them, `history` lists them;
   every run archives the incident bundle to Box when the connector
@@ -199,7 +218,7 @@ says so and leaves the incident for a human — it never fakes a repair.
   ADMITTED at the right door, DENIED at the wrong door / with no pass /
   on replay; redeploy execution denied without a pass and admitted
   with one (mocked Fly API in tests, stated honestly).
-- Test suite: 73/73. No dependencies beyond the Python standard library.
+- Test suite: 74/74. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal

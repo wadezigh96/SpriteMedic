@@ -34,6 +34,23 @@ class DemoTest(unittest.TestCase):
                          ["wrong-port", "startup-crash", "memory-growth", "missing-timeout", "sql-injection"])
         self.assertTrue(all(i.repaired and i.tests_passed for i in incidents))
 
+class MemoryDedupeTest(unittest.TestCase):
+    def test_same_incident_seen_again_not_inflated(self):
+        from spritemedic.medic import LocalMemory
+        with tempfile.TemporaryDirectory() as tmp:
+            mem = LocalMemory(Path(tmp) / "memory.json")
+            entry = {"case": "port", "kind": "wrong-port",
+                     "fix_summary": "fixed", "repaired": True}
+            for _ in range(5):
+                mem.remember(dict(entry))
+            stats = mem.stats()
+            self.assertEqual(stats["incidents"], 1)
+            self.assertEqual(stats["repaired"], 1)
+            self.assertEqual(mem.items[0]["seen"], 5)
+            # Legacy files with duplicate rows also count unique.
+            mem.items = [dict(entry) for _ in range(25)]
+            self.assertEqual(mem.stats()["incidents"], 1)
+
 class BoxArchiveTest(unittest.TestCase):
     def test_no_gateway_skips_honestly(self):
         from spritemedic.box_archive import archive_report

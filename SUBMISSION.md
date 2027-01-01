@@ -5,10 +5,12 @@ SpriteMedic is my personal on-call agent living on a Fly Sprite: while I
 sleep it reproduces a failing test it has never seen, asks an LLM through
 the OpenRouter Sprites connector (the key never enters the Sprite), rolls
 back failed patches, and only proposes repairs its own test run verified.
-Every incident is remembered on the Sprite disk across sleeps, the
-incident bundle is archived to Box through the Sprites connector, and
-consequential actions need a bouncer pass — a scoped, expiring,
-single-use capability token; no token, no entry.
+Every incident is remembered on the Sprite disk across sleeps and
+recalled from Pinecone, cases are read from Box and incident bundles
+archived back, voice notes become repair tickets via Deepgram — four
+connectors, keys never enter the Sprite — and consequential actions
+need a bouncer pass, a scoped, expiring, single-use capability token:
+no token, no entry.
 
 ## How it maps to the published Hack-mas criteria
 Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
@@ -16,10 +18,15 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
    solo developer; incident memory persists on the Sprite disk across
    sleeps/restarts (`python3 -m spritemedic history`), watch mode polls
    health while the owner is away.
-2. **At least one Sprites connector, key off-Sprite** — two: OpenRouter
-   (LLM repair loop, placeholder bearer, gateway injects the key) and Box
-   (incident bundle archive, same pattern). Both verified from inside a
-   real Sprite during Hack-mas (see README evidence).
+2. **At least one Sprites connector, key off-Sprite** — four: OpenRouter
+   (LLM repair loop), Box (read case + archive bundle), Pinecone
+   (incident memory recall/upsert), Deepgram (voice-note tickets +
+   spoken discharge). Placeholder auth throughout; gateways inject the
+   keys. All four authorized for the spritemedic Sprite with dashboard
+   connector tests passing from it on 1 Jan; OpenRouter repair and Box
+   archive functionally proven live, Pinecone/Deepgram paths verified
+   against fake gateways in tests (see README evidence). WorkOS skipped
+   on purpose: the bouncer already gates approvals.
 3. **Built during Hack-mas (26 Dec–1 Jan)** — git history; solo.
 4. **Share a short demo, tag @flydotio** — post text below; video/GIF of
    `demo --sweater` then one holdout case.
@@ -48,7 +55,9 @@ Optional strengthening: a Hermes Agent planner consult
 patch attempt, with honest fallback when Hermes is not installed.
 
 Prize lanes aimed at: Grand Prize / Second (best personal agent),
-Box partner prize (Box is load-bearing both ways: `treat --from-box` reads the case from the owner's Box folder, repairs it, archives the bundle back — the read-work-upload flow from the Hackmas Box session), and
+Box partner prize (Box is load-bearing both ways: `treat --from-box` reads the case from the owner's Box folder, repairs it, archives the bundle back — the read-work-upload flow from the Hackmas Box session),
+Pinecone partner lane (cross-Sprite incident memory), Deepgram partner
+lane (voice-note repair tickets + spoken discharge), and
 Ugliest Sweater (ER-chart interface + `--sweater` mode).
 
 ## X post (ready to paste)
@@ -56,7 +65,9 @@ SpriteMedic is my on-call teammate living on a Fly Sprite 🩺 While I sleep
 it reproduces a failing test it has never seen, asks an LLM via the
 OpenRouter connector (key never enters the Sprite), rolls back failed
 patches, and only proposes repairs its own tests verified. Unseen-bug
-holdout: 3/3. Redeploys need a bouncer pass — no token, no entry.
+holdout: 3/3. Box read/archive, Pinecone memory, Deepgram voice
+tickets — 4 connectors, keys off-Sprite. Redeploys need a bouncer
+pass — no token, no entry.
 @flydotio #Hackmas
 Demo: https://spritemedic-b624o.sprites.app/
 Code: github.com/wadezigh96/SpriteMedic
@@ -66,7 +77,8 @@ Code: github.com/wadezigh96/SpriteMedic
 2. `python3 -m spritemedic history` — it remembers past incidents.
 3. One holdout case: red test → LLM patch via connector → green → chart.
 4. Bouncer: mint a pass, ADMITTED at the right door, DENIED wrong door.
-5. Show `evidence/` logs + Box archive line.
+5. Show `evidence/` logs + Box archive line; `box-list`,
+   `pinecone-recall`, `voice-report` for the other connector lanes.
 
 ## Form fields (paste-ready)
 - Agent name: SpriteMedic
@@ -80,5 +92,5 @@ Code: github.com/wadezigh96/SpriteMedic
 - Snowglobe: chief-of-staff, GitHub+OpenRouter live pulse, sweater UI. Strong presentation; no repair/action loop, no holdout proof.
 - ShelfElf / Shelf Elf: GitHub patrol / voice book hunt, up to 4 connectors, tacky UI. Broad connectors; mock/patrol depth, no verified-action evidence.
 - Ugly Sweater Oracle: live GitHub connector on load, procedural sweater, cardwall publish. Best sweater; deliberately no LLM, no agent action beyond knitting.
-- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 73 tests, four connectors (Box lane $1,500, Pinecone memory, Deepgram voice reports).
+- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 74 tests, four connectors (Box lane $1,500, Pinecone memory, Deepgram voice reports).
 - Gap closed today: judge-first landing, 60-second tour, interactive bouncer door, honest connector-gateway status on page.

@@ -57,7 +57,7 @@ def status() -> dict:
             "connector_gateway_configured": connector_status(),
             "memory": stats,
             "known_classes": ORDER, "holdout": "3/3 unseen bugs repaired live",
-            "tests": "73/73", "demo": "POST /demo runs 5 crashes live",
+            "tests": "74/74", "demo": "POST /demo runs 5 crashes live",
             "bouncer_demo": "POST /bouncer"}
 
 
@@ -65,7 +65,7 @@ def _page(body: str) -> bytes:
     return f"""<!doctype html><html><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>SpriteMedic — on-call agent on a Fly Sprite</title>
-<meta name=description content="Personal on-call agent on a Fly Sprite: repairs unseen failing tests via OpenRouter connector, rolls back bad patches, archives to Box, bouncer-gated redeploys.">
+<meta name=description content="Personal on-call agent on a Fly Sprite: repairs unseen failing tests via OpenRouter connector, rolls back bad patches, Box read/archive, Pinecone incident memory, Deepgram voice reports, bouncer-gated redeploys.">
 <meta property="og:title" content="SpriteMedic — on-call agent on a Fly Sprite">
 <meta property="og:description" content="While I sleep it fixes crashes it has never seen. Holdout 3/3. No token, no entry.">
 <style>body{{background:#0d1117;color:#e6edf3;font-family:ui-monospace,monospace;
@@ -90,12 +90,14 @@ def home() -> bytes:
 it reproduces a failing test it has never seen, asks an LLM through the
 OpenRouter Sprites connector (key never enters the Sprite), rolls back
 failed patches in a sandbox, and only proposes repairs its own test run
-verified. Incident bundles archive to Box; voice notes become repair tickets via Deepgram; redeploys need a bouncer
+verified. Cases are read from Box and incident bundles archived back;
+similar past incidents are recalled from Pinecone; voice notes become
+repair tickets via Deepgram; redeploys need a bouncer
 pass — <b>no token, no entry</b>.</p>
 <div class=cards>
 <div class=card><div class=big>3/3</div>unseen-bug holdout repaired live</div>
 <div class=card><div class=big>5/5</div>ER demo crashes, run it below</div>
-<div class=card><div class=big>73/73</div>tests in the repo suite</div>
+<div class=card><div class=big>74/74</div>tests in the repo suite</div>
 <div class=card><div class=big>{s['memory']['incidents']}</div>incidents remembered on this Sprite ({s['memory']['repaired']} repaired)</div>
 </div>
 <h2>▶ 60-second judge tour</h2>
@@ -108,7 +110,7 @@ pass — <b>no token, no entry</b>.</p>
 <table>
 <tr><th>Ask</th><th>SpriteMedic</th></tr>
 <tr><td>Personal agent on a Sprite</td><td>This page is served from the Sprite; incident memory persists on its disk across sleeps.</td></tr>
-<tr><td>≥1 connector, key off-Sprite</td><td>OpenRouter ({gw_label("OpenRouter")}) + Box ({gw_label("Box")}). Placeholder bearer only; gateway injects the key.</td></tr>
+<tr><td>≥1 connector, key off-Sprite</td><td>Four: OpenRouter repair loop ({gw_label("OpenRouter")}), Box read/archive ({gw_label("Box")}), Pinecone incident memory ({gw_label("Pinecone")}), Deepgram voice reports ({gw_label("Deepgram")}). Placeholder auth; gateway injects the key. WorkOS skipped on purpose — the bouncer already gates approvals.</td></tr>
 <tr><td>Built during Hack-mas</td><td>Git history 26 Dec–1 Jan, solo.</td></tr>
 <tr><td>Why it wins</td><td>Only entry we found with an unseen-bug holdout, rollback + sandbox + safety gate, and a fail-closed approval bouncer. Human reviews every patch.</td></tr>
 </table>

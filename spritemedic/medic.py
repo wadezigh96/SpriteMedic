@@ -182,14 +182,38 @@ class LocalMemory:
         entry = incident.to_dict() if hasattr(incident, "to_dict") \
             else dict(incident)
         entry.setdefault("ts", datetime.now(timezone.utc).isoformat())
+        # Dedupe: re-running the same demo case is the same incident
+        # seen again, not a new one — count sightings, don't inflate.
+        key = (entry.get("case"), entry.get("kind"),
+               entry.get("fix_summary"), bool(entry.get("repaired")))
+        for old in self.items:
+            if (old.get("case"), old.get("kind"), old.get("fix_summary"),
+                    bool(old.get("repaired"))) == key:
+                old["seen"] = old.get("seen", 1) + 1
+                old["ts"] = entry["ts"]
+                self.path.write_text(json.dumps(self.items, indent=2))
+                return old
+        entry["seen"] = 1
         self.items.append(entry)
         self.path.write_text(json.dumps(self.items, indent=2))
         return entry
 
+    def _unique(self) -> list:
+        seen, out = set(), []
+        for i in self.items:
+            key = (i.get("case"), i.get("kind"), i.get("fix_summary"),
+                   bool(i.get("repaired")))
+            if key not in seen:
+                seen.add(key)
+                out.append(i)
+        return out
+
     def stats(self) -> dict:
-        repaired = sum(1 for i in self.items if i.get("repaired"))
-        return {"incidents": len(self.items), "repaired": repaired,
-                "kinds": sorted({i.get("kind", "?") for i in self.items})}
+        unique = self._unique()
+        repaired = sum(1 for i in unique if i.get("repaired"))
+        return {"incidents": len(unique), "repaired": repaired,
+                "sightings": len(self.items),
+                "kinds": sorted({i.get("kind", "?") for i in unique})}
 
 
 def treat(case_dir: Path, memory: LocalMemory | None = None) -> Incident:
