@@ -1,6 +1,6 @@
 import json, os, tempfile, threading, unittest, urllib.request
 from http.server import ThreadingHTTPServer
-from spritemedic.web import Handler, home, status
+from spritemedic.web import Handler, bouncer_page, home, status
 
 class WebTest(unittest.TestCase):
     def setUp(self):
@@ -24,6 +24,12 @@ class WebTest(unittest.TestCase):
             self.assertIn(b"5/5 discharged", page)
         finally:
             srv.shutdown()
+
+    def test_bouncer_door_demo(self):
+        page = bouncer_page()
+        self.assertIn(b"ADMITTED", page)
+        self.assertIn(b"DENIED", page)
+        self.assertIn(b"judge tour", home())
 
 if __name__ == "__main__":
     unittest.main()

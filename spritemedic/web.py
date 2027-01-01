@@ -39,40 +39,116 @@ def run_demo() -> list:
     return incidents
 
 
+def connector_status() -> dict:
+    """Honest live state: gateway env present on this Sprite or not.
+    Never exposes values, only configured/not."""
+    return {
+        "OpenRouter": bool(os.environ.get("SPRITEMEDIC_OPENROUTER_GATEWAY")),
+        "Box": bool(os.environ.get("SPRITEMEDIC_BOX_GATEWAY")),
+    }
+
+
 def status() -> dict:
     stats = LocalMemory(memory_file()).stats()
     return {"agent": "SpriteMedic", "lives_on": "Fly Sprite",
-            "connectors": ["OpenRouter", "Box"], "memory": stats,
-            "known_classes": ORDER, "holdout": "3/3 unseen bugs repaired live"}
+            "connectors": ["OpenRouter", "Box"],
+            "connector_gateway_configured": connector_status(),
+            "memory": stats,
+            "known_classes": ORDER, "holdout": "3/3 unseen bugs repaired live",
+            "tests": "59/59", "demo": "POST /demo runs 5 crashes live",
+            "bouncer_demo": "POST /bouncer"}
 
 
 def _page(body: str) -> bytes:
     return f"""<!doctype html><html><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>SpriteMedic — on-call agent on a Fly Sprite</title>
+<meta name=description content="Personal on-call agent on a Fly Sprite: repairs unseen failing tests via OpenRouter connector, rolls back bad patches, archives to Box, bouncer-gated redeploys.">
+<meta property="og:title" content="SpriteMedic — on-call agent on a Fly Sprite">
+<meta property="og:description" content="While I sleep it fixes crashes it has never seen. Holdout 3/3. No token, no entry.">
 <style>body{{background:#0d1117;color:#e6edf3;font-family:ui-monospace,monospace;
-max-width:860px;margin:2rem auto;padding:0 1rem}}h1{{color:#7c5cff}}
-pre{{background:#161b22;padding:1rem;overflow-x:auto;border-radius:8px}}
-button{{background:#7c5cff;color:#fff;border:0;padding:.7rem 1.2rem;
-border-radius:8px;font:inherit;cursor:pointer}}a{{color:#58a6ff}}</style>
+max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.55}}h1{{color:#a371f7;font-size:2.4rem}}
+h2{{color:#7c5cff}}pre{{background:#161b22;padding:1rem;overflow-x:auto;border-radius:8px}}
+button{{background:#7c5cff;color:#fff;border:0;padding:.8rem 1.3rem;margin:.3rem .3rem .3rem 0;
+border-radius:8px;font:inherit;cursor:pointer}}button.alt{{background:#b62324}}
+a{{color:#58a6ff}}.cards{{display:flex;flex-wrap:wrap;gap:.7rem}}
+.card{{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:.8rem 1rem;min-width:150px;flex:1}}
+.big{{font-size:1.6rem;color:#3fb950}}table{{border-collapse:collapse}}td,th{{border:1px solid #30363d;padding:.45rem .7rem;text-align:left}}
+.sweater{{background:repeating-linear-gradient(45deg,#b62324 0 18px,#1a7f37 18px 36px,#bf8700 36px 54px);color:#fff;padding:1rem;border-radius:12px}}</style>
 </head><body>{body}</body></html>""".encode()
 
 
 def home() -> bytes:
     s = status()
+    gw = s["connector_gateway_configured"]
+    def gw_label(name):
+        return "gateway configured on this Sprite" if gw[name] else "verified in evidence logs; gateway env not set on this demo Sprite"
     return _page(f"""<h1>🩺 SpriteMedic</h1>
-<p>My on-call teammate who lives on a Fly Sprite. While I sleep it
-reproduces a failing test it has never seen, asks an LLM through the
-OpenRouter connector (key never enters the Sprite), rolls back failed
-patches, and only proposes repairs its own test run verified.
-Incident charts are archived to Box; redeploys need a bouncer pass —
-no token, no entry.</p>
-<p>Memory on this Sprite: {s['memory']['incidents']} incident(s),
-{s['memory']['repaired']} repaired. Unseen-bug holdout: {s['holdout']}.</p>
-<form method=post action=/demo><button>▶ Run the ER demo (5 crashes)</button></form>
-<p><a href=/sweater>Ugliest Sweater mode</a> · <a href=/api/status>JSON status</a>
-· <a href="https://github.com/wadezigh96/SpriteMedic">Code</a></p>
-<pre>{html.escape(ugly_sweater())}</pre>""")
+<p><b>My on-call teammate who lives on this Fly Sprite.</b> While I sleep
+it reproduces a failing test it has never seen, asks an LLM through the
+OpenRouter Sprites connector (key never enters the Sprite), rolls back
+failed patches in a sandbox, and only proposes repairs its own test run
+verified. Incident bundles archive to Box; redeploys need a bouncer
+pass — <b>no token, no entry</b>.</p>
+<div class=cards>
+<div class=card><div class=big>3/3</div>unseen-bug holdout repaired live</div>
+<div class=card><div class=big>5/5</div>ER demo crashes, run it below</div>
+<div class=card><div class=big>59/59</div>tests in the repo suite</div>
+<div class=card><div class=big>{s['memory']['incidents']}</div>incidents remembered on this Sprite ({s['memory']['repaired']} repaired)</div>
+</div>
+<h2>▶ 60-second judge tour</h2>
+<form method=post action=/demo style="display:inline"><button>1. Run the ER demo (5 crashes, live)</button></form>
+<form method=post action=/bouncer style="display:inline"><button class=alt>2. Try the bouncer door</button></form>
+<p><a href=/sweater>3. Ugliest Sweater mode</a> · <a href=/api/status>JSON status</a>
+· <a href="https://github.com/wadezigh96/SpriteMedic">Code</a>
+· <a href="https://github.com/wadezigh96/SpriteMedic/tree/main/evidence">Evidence logs</a></p>
+<h2>Hack-mas criteria, honestly</h2>
+<table>
+<tr><th>Ask</th><th>SpriteMedic</th></tr>
+<tr><td>Personal agent on a Sprite</td><td>This page is served from the Sprite; incident memory persists on its disk across sleeps.</td></tr>
+<tr><td>≥1 connector, key off-Sprite</td><td>OpenRouter ({gw_label("OpenRouter")}) + Box ({gw_label("Box")}). Placeholder bearer only; gateway injects the key.</td></tr>
+<tr><td>Built during Hack-mas</td><td>Git history 26 Dec–1 Jan, solo.</td></tr>
+<tr><td>Why it wins</td><td>Only entry we found with an unseen-bug holdout, rollback + sandbox + safety gate, and a fail-closed approval bouncer. Human reviews every patch.</td></tr>
+</table>
+<div class=sweater><pre>{html.escape(ugly_sweater())}</pre></div>""")
+
+
+def bouncer_page() -> bytes:
+    """Interactive door demo with an ephemeral secret: mint a pass for
+    one door, show ADMITTED there, DENIED at the wrong door, DENIED on
+    replay. No production secret involved."""
+    import secrets as _secrets
+    secret = _secrets.token_hex(16)
+    token = bouncer_mint("approve-redeploy", "fly:spritemedic",
+                         secret=secret)
+    with tempfile.TemporaryDirectory(prefix="spritemedic-door-") as tmp:
+        rp = Path(tmp) / "used.json"
+        ok1, r1 = bouncer_verify(token, "approve-redeploy",
+                                 "fly:spritemedic", secret=secret,
+                                 replay_path=rp)
+        ok2, r2 = bouncer_verify(token, "approve-redeploy",
+                                 "fly:other-app", secret=secret,
+                                 consume=False, replay_path=rp)
+        ok3, r3 = bouncer_verify(token, "approve-redeploy",
+                                 "fly:spritemedic", secret=secret,
+                                 replay_path=rp)
+        ok4, r4 = bouncer_verify("", "approve-redeploy",
+                                 "fly:spritemedic", secret=secret,
+                                 replay_path=rp)
+    rows = "".join(
+        f"<tr><td>{html.escape(label)}</td><td>{'✅ ADMITTED' if ok else '⛔ DENIED'}</td>"
+        f"<td>{html.escape(reason)}</td></tr>"
+        for label, ok, reason in [
+            ("Right door, fresh pass", ok1, r1),
+            ("Wrong door (fly:other-app)", ok2, r2),
+            ("Replay the same pass", ok3, r3),
+            ("No pass at all", ok4, r4)])
+    return _page(f"""<h1>🚪 The bouncer door</h1>
+<p>SpriteMedic proposes repairs alone, but consequential actions need an
+owner pass: scoped to one action + one resource, 5-minute expiry,
+single-use, fail-closed. Live check just now (ephemeral demo secret):</p>
+<table><tr><th>Attempt</th><th>Verdict</th><th>Reason</th></tr>{rows}</table>
+<p><a href=/>← back</a></p>""")
 
 
 def demo_page() -> bytes:
@@ -112,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/demo":
             self._send(demo_page())
+        elif self.path == "/bouncer":
+            self._send(bouncer_page())
         else:
             self.send_response(404)
             self.end_headers()

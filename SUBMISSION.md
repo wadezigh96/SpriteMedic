@@ -26,7 +26,7 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
 5. **Submit code link + demo + 1–2 sentences before 11:59 PM Pacific
    1 Jan** (= 2 Jan 14:59 WIB). The form asks for: name, email, agent
    name, description, connectors used (OpenRouter + Box), public code
-   link, **demo link (public Sprite URL — `spritemedic serve`)**, and
+   link, **demo link: https://spritemedic-b624o.sprites.app/ (live, HTTP 200 verified 1 Jan)**, and
    the tagged post link.
 
 Strengthened 1 Jan: multi-file Python+JavaScript repair in one
@@ -57,7 +57,9 @@ it reproduces a failing test it has never seen, asks an LLM via the
 OpenRouter connector (key never enters the Sprite), rolls back failed
 patches, and only proposes repairs its own tests verified. Unseen-bug
 holdout: 3/3. Redeploys need a bouncer pass — no token, no entry.
-@flydotio #Hackmas github.com/wadezigh96/SpriteMedic
+@flydotio #Hackmas
+Demo: https://spritemedic-b624o.sprites.app/
+Code: github.com/wadezigh96/SpriteMedic
 
 ## 45-second demo script
 1. `python3 -m spritemedic demo --sweater` — sweater, then 5 ER charts 5/5.
@@ -65,3 +67,18 @@ holdout: 3/3. Redeploys need a bouncer pass — no token, no entry.
 3. One holdout case: red test → LLM patch via connector → green → chart.
 4. Bouncer: mint a pass, ADMITTED at the right door, DENIED wrong door.
 5. Show `evidence/` logs + Box archive line.
+
+## Form fields (paste-ready)
+- Agent name: SpriteMedic
+- Connectors: OpenRouter, Box
+- Code: https://github.com/wadezigh96/SpriteMedic
+- Demo: https://spritemedic-b624o.sprites.app/
+- Description: two-sentence description above
+- Tagged post: (paste X post link after posting)
+
+## Competitor teardown (1 Jan, public entries)
+- Snowglobe: chief-of-staff, GitHub+OpenRouter live pulse, sweater UI. Strong presentation; no repair/action loop, no holdout proof.
+- ShelfElf / Shelf Elf: GitHub patrol / voice book hunt, up to 4 connectors, tacky UI. Broad connectors; mock/patrol depth, no verified-action evidence.
+- Ugly Sweater Oracle: live GitHub connector on load, procedural sweater, cardwall publish. Best sweater; deliberately no LLM, no agent action beyond knitting.
+- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 59 tests, two connectors (Box lane $1,500).
+- Gap closed today: judge-first landing, 60-second tour, interactive bouncer door, honest connector-gateway status on page.

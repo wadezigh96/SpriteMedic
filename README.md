@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="58 tests passing" src="https://img.shields.io/badge/tests-58%20passing-brightgreen">
+  <img alt="59 tests passing" src="https://img.shields.io/badge/tests-59%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -120,7 +120,7 @@ python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execu
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
 python3 -m spritemedic serve            # public demo web UI on $PORT (8080)
-python3 -m unittest discover -s tests -v  # 58 tests, stdlib only
+python3 -m unittest discover -s tests -v  # 59 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -172,7 +172,7 @@ says so and leaves the incident for a human — it never fakes a repair.
   ADMITTED at the right door, DENIED at the wrong door / with no pass /
   on replay; redeploy execution denied without a pass and admitted
   with one (mocked Fly API in tests, stated honestly).
-- Test suite: 58/58. No dependencies beyond the Python standard library.
+- Test suite: 59/59. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal
