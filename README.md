@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="42 tests passing" src="https://img.shields.io/badge/tests-42%20passing-brightgreen">
+  <img alt="44 tests passing" src="https://img.shields.io/badge/tests-44%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -109,7 +109,8 @@ python3 -m spritemedic bouncer mint --scope approve-redeploy --resource fly:myap
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy --execute-redeploy --approval-token <pass>
 python3 -m spritemedic history          # incidents remembered on this Sprite
 python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
-python3 -m unittest discover -s tests -v  # 42 tests, stdlib only
+python3 -m spritemedic serve            # public demo web UI on $PORT (8080)
+python3 -m unittest discover -s tests -v  # 44 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -151,7 +152,7 @@ says so and leaves the incident for a human — it never fakes a repair.
   ADMITTED at the right door, DENIED at the wrong door / with no pass /
   on replay; redeploy execution denied without a pass and admitted
   with one (mocked Fly API in tests, stated honestly).
-- Test suite: 42/42. No dependencies beyond the Python standard library.
+- Test suite: 44/44. No dependencies beyond the Python standard library.
 
 ## For judges: criteria map
 Fly publishes no weighted rubric — the Hack-mas page asks for a personal
@@ -162,6 +163,14 @@ disk** (survives sleeps; `history` shows it, recall feeds later repairs),
 incident archive — wired into every run, honest skip when no gateway),
 built solo during 26 Dec–1 Jan, a bouncer capability-token approval gate (scoped, expiring, single-use, fail-closed) in front of consequential actions, optional Hermes Agent planner consult as a second opinion, ER-chart interface (`--sweater` for the
 Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
+
+## Public demo URL (what judges open)
+`python3 -m spritemedic serve` serves an ER-chart dashboard (run-demo
+button, sweater mode, JSON status) with stdlib only — register it as the
+Sprite's `http` service on port 8080, make the Sprite URL public, and
+that URL is the demo link. `scripts/deploy-sprite.sh <org>` automates
+clone + test inside the Sprite. The web UI runs only the bundled demo
+cases: no arbitrary code, no user paths, no secrets.
 
 ## Honest limits
 - Scope: reproducible, test-covered **Python** bugs. The target can be any

@@ -12,6 +12,7 @@
                                --resource fly:myapp [--ttl 300]
   python3 -m spritemedic history   past incidents remembered on this Sprite
   python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
+  python3 -m spritemedic serve            public demo web UI on $PORT
 
 Incident memory persists on the Sprite disk (SPRITEMEDIC_HOME, default
 ~/.spritemedic) across sleeps/restarts. If SPRITEMEDIC_BOX_GATEWAY is set,
@@ -36,6 +37,7 @@ from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
 from .watch import watch
+from .web import serve
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "cases"
@@ -211,6 +213,9 @@ def main(argv=None) -> int:
                   "without it; install Hermes alongside (or set "
                   "HERMES_BIN) to enable the planner consult.")
         return 0
+    if argv and argv[0] == "serve":
+        serve(int(argv[1]) if len(argv)>1 else None)
+        return 0
     if argv == ["history"]:
         memory = LocalMemory(memory_path())
         stats = memory.stats()
@@ -225,7 +230,7 @@ def main(argv=None) -> int:
     print("Usage: python3 -m spritemedic demo [--sweater]|"
           "holdout [--hermes]|treat <case-dir> [--hermes] "
           "[--require-approval --approval-token T]|watch ...|"
-          "bouncer mint|verify|history|hermes-status")
+          "bouncer mint|verify|history|hermes-status|serve [port]")
     return 2
 
 

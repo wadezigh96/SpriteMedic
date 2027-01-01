@@ -23,7 +23,11 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
 3. **Built during Hack-mas (26 Dec–1 Jan)** — git history; solo.
 4. **Share a short demo, tag @flydotio** — post text below; video/GIF of
    `demo --sweater` then one holdout case.
-5. **Submit code link + demo + 1–2 sentences before midnight PST 1 Jan.**
+5. **Submit code link + demo + 1–2 sentences before 11:59 PM Pacific
+   1 Jan** (= 2 Jan 14:59 WIB). The form asks for: name, email, agent
+   name, description, connectors used (OpenRouter + Box), public code
+   link, **demo link (public Sprite URL — `spritemedic serve`)**, and
+   the tagged post link.
 
 Approval safety: a bouncer capability-token gate
 (`spritemedic/bouncer.py`) fronts redeploy execution and

@@ -169,7 +169,8 @@ def treat(case_dir: Path, memory: LocalMemory | None = None) -> Incident:
                         evidence=output.strip().splitlines()[-1]
                         if output.strip() else "no output")
     if memory:
-        incident.recalled = [i["fix_summary"] for i in memory.recall(kind)]
+        incident.recalled = list(dict.fromkeys(
+            i["fix_summary"] for i in memory.recall(kind)))[:3]
     if ok:
         incident.fix_summary = "Tests already pass; nothing to repair."
         return incident
