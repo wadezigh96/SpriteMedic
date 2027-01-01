@@ -8,6 +8,12 @@
   python3 -m spritemedic watch --url URL [--fly-app APP] [--case-dir DIR]
                                [--interval N] [--checks N] [--redeploy]
                                [--execute-redeploy]
+  python3 -m spritemedic history   past incidents remembered on this Sprite
+  python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
+
+Incident memory persists on the Sprite disk (SPRITEMEDIC_HOME, default
+~/.spritemedic) across sleeps/restarts. If SPRITEMEDIC_BOX_GATEWAY is set,
+the incident bundle is archived to Box via the Sprites connector.
 
 Cases are copied to a temp folder first; originals are never touched.
 """
@@ -15,12 +21,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-from .chart import er_chart
+from .box_archive import archive_report
+from .chart import er_chart, ugly_sweater
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
 from .watch import watch
@@ -32,10 +40,32 @@ ORDER = ["port", "startup", "memory", "timeout", "sqli"]
 HOLDOUT_ORDER = ["pagination", "mutable_default", "timezone"]
 
 
-def demo(cases_dir: Path = CASES) -> list:
+def memory_path() -> Path:
+    home = os.environ.get("SPRITEMEDIC_HOME") or str(Path.home() / ".spritemedic")
+    return Path(home) / "memory.json"
+
+
+def archive_bundle(markdown: str, archiver=archive_report):
+    """Archive the incident bundle to Box via the connector, if configured.
+    Returns the Box response, or None when no gateway is set (honest skip)."""
+    return archiver(markdown, name="spritemedic-incident-bundle.md")
+
+
+def _archive_line(markdown: str) -> str:
+    try:
+        result = archive_bundle(markdown)
+    except Exception as exc:  # connector failure must not hide the repair
+        return f"Box archive: failed ({exc}); incident kept in Sprite memory."
+    if result is None:
+        return ("Box archive: skipped (no SPRITEMEDIC_BOX_GATEWAY; "
+                "inside a Sprite the connector injects the token).")
+    return "Box archive: incident bundle uploaded via Sprites connector."
+
+
+def demo(cases_dir: Path = CASES, memory_file: Path | None = None) -> list:
     incidents = []
     with tempfile.TemporaryDirectory(prefix="spritemedic-") as tmp:
-        memory = LocalMemory(Path(tmp) / "memory.json")
+        memory = LocalMemory(memory_file or memory_path())
         for name in ORDER:
             dst = Path(tmp) / name
             shutil.copytree(cases_dir / name, dst)
@@ -43,19 +73,29 @@ def demo(cases_dir: Path = CASES) -> list:
     return incidents
 
 
-def holdout(cases_dir: Path = HOLDOUT, llm_call=None) -> list:
+def holdout(cases_dir: Path = HOLDOUT, llm_call=None,
+            memory_file: Path | None = None) -> list:
     incidents = []
+    memory = LocalMemory(memory_file or memory_path())
     with tempfile.TemporaryDirectory(prefix="spritemedic-holdout-") as tmp:
         for name in HOLDOUT_ORDER:
             dst = Path(tmp) / name
             shutil.copytree(cases_dir / name, dst)
-            incidents.append(treat_llm(dst, llm_call=llm_call))
+            incident = treat_llm(dst, llm_call=llm_call)
+            incidents.append(incident)
+            memory.remember({"case": incident.case,
+                             "kind": f"unseen:{incident.case}",
+                             "repaired": incident.repaired,
+                             "fix_summary": incident.note,
+                             "evidence": incident.evidence})
     return incidents
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv == ["demo"]:
+    if argv in (["demo"], ["demo", "--sweater"]):
+        if "--sweater" in argv:
+            print(ugly_sweater())
         incidents = demo()
         for i in incidents:
             print(er_chart(i.case, i.evidence, i.kind, i.fix_summary,
@@ -64,6 +104,7 @@ def main(argv=None) -> int:
         repaired = sum(1 for i in incidents if i.repaired and i.tests_passed)
         print(f"SpriteMedic demo: {repaired}/{len(incidents)} known crashes "
               "reproduced, repaired, and verified by the app's own tests.")
+        print(_archive_line("\n".join(report_markdown(i) for i in incidents)))
         return 0 if repaired == len(incidents) else 1
     if argv == ["holdout"]:
         incidents = holdout()
@@ -74,6 +115,10 @@ def main(argv=None) -> int:
         repaired = sum(1 for i in incidents if i.repaired)
         print(f"SpriteMedic holdout: {repaired}/{len(incidents)} unseen bugs "
               "repaired by the LLM loop and verified by the app's own tests.")
+        bundle = "\n".join(
+            f"# {i.case}\n- Repaired: {i.repaired}\n- {i.note}\n"
+            for i in incidents)
+        print(_archive_line(bundle))
         return 0 if repaired == len(incidents) else 1
     if argv and argv[0] == "treat":
         ap = argparse.ArgumentParser(prog="spritemedic treat")
@@ -85,6 +130,12 @@ def main(argv=None) -> int:
                              test_cmd=args.test_cmd)
         print(er_chart(incident.case, incident.evidence, "unseen bug",
                        incident.note, incident.repaired))
+        LocalMemory(memory_path()).remember(
+            {"case": incident.case, "kind": f"unseen:{incident.case}",
+             "repaired": incident.repaired, "fix_summary": incident.note,
+             "evidence": incident.evidence})
+        print(_archive_line(f"# {incident.case}\n- Repaired: "
+                            f"{incident.repaired}\n- {incident.note}\n"))
         return 0 if incident.repaired else 1
     if argv and argv[0] == "watch":
         ap = argparse.ArgumentParser(prog="spritemedic watch")
@@ -108,7 +159,19 @@ def main(argv=None) -> int:
         for r in reports:
             print(json.dumps(r, indent=2))
         return 0 if all(r["healthy"] for r in reports) else 1
-    print("Usage: python3 -m spritemedic demo|holdout|treat <case-dir>|watch ...")
+    if argv == ["history"]:
+        memory = LocalMemory(memory_path())
+        stats = memory.stats()
+        print(f"SpriteMedic memory on this Sprite: {stats['incidents']} "
+              f"incident(s), {stats['repaired']} repaired, "
+              f"classes: {', '.join(stats['kinds']) or 'none yet'}")
+        for i in memory.items[-20:]:
+            mark = "DISCHARGED" if i.get("repaired") else "ADMITTED"
+            print(f"- [{mark}] {i.get('ts', '?')[:19]} {i.get('case')} "
+                  f"({i.get('kind')}): {i.get('fix_summary', '')[:80]}")
+        return 0
+    print("Usage: python3 -m spritemedic demo [--sweater]|holdout|"
+          "treat <case-dir>|watch ...|history")
     return 2
 
 

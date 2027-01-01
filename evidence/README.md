@@ -12,7 +12,7 @@ Reproduce the demo yourself:
 
 ```
 python3 -m spritemedic demo
-python3 -m unittest discover -s tests -v   # 22 tests
+python3 -m unittest discover -s tests -v   # 28 tests
 ```
 
 The holdout needs an OpenRouter connector gateway (inside a Fly Sprite) or

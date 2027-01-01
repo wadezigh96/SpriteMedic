@@ -20,3 +20,15 @@ def er_chart(case: str, evidence: str, diagnosis: str, treatment: str,
         f"| STATUS    {status[:50]:<50} |",
         "+--------------------------------------------------------------+",
     ])
+
+
+def ugly_sweater() -> str:
+    """Ugliest Sweater hedge: gloriously tacky, opt-in via --sweater."""
+    return "\n".join([
+        "   *  .  *   SpriteMedic Hack-mas sweater   *  .  *",
+        "  /\\_/\\_/\\_/\\_/\\_/\\_/\\_/\\_/\\_/\\_/\\",
+        " |  + + +  ER  + + +  EKG pulse  + + +  |",
+        " | <> <> <>  on-call while you sleep  <> <> |",
+        "  \\____/\\____/\\____/\\____/\\____/\\____/",
+        "   (the chart is the interface; the sweater is the warning)",
+    ])

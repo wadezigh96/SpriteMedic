@@ -128,19 +128,33 @@ def run_tests(case_dir: Path, test_cmd: str | None = None,
 
 
 class LocalMemory:
-    """Incident memory fallback; on Fly this is backed by a connector
-    (e.g. Pinecone) so similar past crashes are recalled by meaning."""
+    """Persistent incident memory on the Sprite disk: survives sleeps and
+    restarts, recalled by failure class on the next wake."""
 
     def __init__(self, path: Path):
-        self.path = path
-        self.items = json.loads(path.read_text()) if path.exists() else []
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.items = json.loads(self.path.read_text()) \
+            if self.path.exists() else []
 
     def recall(self, kind: str) -> list:
         return [i for i in self.items if i["kind"] == kind and i["repaired"]]
 
-    def remember(self, incident: Incident):
-        self.items.append(incident.to_dict())
+    def remember(self, incident):
+        """Persist one incident on the Sprite disk, so it survives
+        sleeps/restarts and is recalled on the next wake."""
+        from datetime import datetime, timezone
+        entry = incident.to_dict() if hasattr(incident, "to_dict") \
+            else dict(incident)
+        entry.setdefault("ts", datetime.now(timezone.utc).isoformat())
+        self.items.append(entry)
         self.path.write_text(json.dumps(self.items, indent=2))
+        return entry
+
+    def stats(self) -> dict:
+        repaired = sum(1 for i in self.items if i.get("repaired"))
+        return {"incidents": len(self.items), "repaired": repaired,
+                "kinds": sorted({i.get("kind", "?") for i in self.items})}
 
 
 def treat(case_dir: Path, memory: LocalMemory | None = None) -> Incident:

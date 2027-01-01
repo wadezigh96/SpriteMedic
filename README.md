@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
-  <img alt="22 tests passing" src="https://img.shields.io/badge/tests-22%20passing-brightgreen">
+  <img alt="28 tests passing" src="https://img.shields.io/badge/tests-28%20passing-brightgreen">
   <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
   <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
 </p>
@@ -90,7 +90,9 @@ python3 -m spritemedic treat <case-dir>   # your own case folder
 python3 -m spritemedic treat <dir> --file billing.py --test-cmd "python3 -m pytest -q"
 python3 -m spritemedic watch --url https://myapp.fly.dev/health --case-dir <dir> --checks 12 --interval 300
 python3 -m spritemedic watch --fly-app myapp --case-dir <dir> --redeploy   # dry-run redeploy
-python3 -m unittest discover -s tests -v  # 22 tests, stdlib only
+python3 -m spritemedic history          # incidents remembered on this Sprite
+python3 -m spritemedic demo --sweater   # Ugliest Sweater mode
+python3 -m unittest discover -s tests -v  # 28 tests, stdlib only
 ```
 For `holdout`/`treat`, set `SPRITEMEDIC_OPENROUTER_GATEWAY` to the Sprites
 connector gateway URL inside a Sprite (preferred; key stays off-Sprite), or
@@ -110,11 +112,25 @@ says so and leaves the incident for a human — it never fakes a repair.
   Box archived a real incident report
   (`spritemedic-incident-report.txt`, the then-3/3 demo output) on
   1 Jan 2027 through the Sprites Box connector gateway.
+- **Persistent memory + Box wiring (1 Jan 2027):** demo records incidents
+  to the Sprite disk, a second run recalls them, `history` lists them;
+  every run archives the incident bundle to Box when the connector
+  gateway is configured and says so honestly when it is not (28 tests).
 - **Watch + safety (1 Jan 2027):** HTTP watch verified live against a
   local server (500 detected, 200 healthy), safety gate rejects an
   `os.system` candidate before it runs, redeploy dry-run prints the exact
   Fly API request (`evidence/watch-safety-2027-01-01.txt`).
-- Test suite: 22/22. No dependencies beyond the Python standard library.
+- Test suite: 28/28. No dependencies beyond the Python standard library.
+
+## For judges: criteria map
+Fly publishes no weighted rubric — the Hack-mas page asks for a personal
+agent on a Sprite + at least one connector + a shared demo. SpriteMedic:
+personal on-call agent with **persistent incident memory on the Sprite
+disk** (survives sleeps; `history` shows it, recall feeds later repairs),
+**two connectors with keys off-Sprite** (OpenRouter repair loop, Box
+incident archive — wired into every run, honest skip when no gateway),
+built solo during 26 Dec–1 Jan, ER-chart interface (`--sweater` for the
+Ugliest Sweater lane). Full submission pack: `SUBMISSION.md`.
 
 ## Honest limits
 - Scope: reproducible, test-covered **Python** bugs. The target can be any

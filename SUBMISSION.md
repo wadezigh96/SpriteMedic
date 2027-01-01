@@ -1,0 +1,41 @@
+# SpriteMedic — Hack-mas submission pack
+
+## Two-sentence description (for the form)
+SpriteMedic is my personal on-call agent living on a Fly Sprite: while I
+sleep it reproduces a failing test it has never seen, asks an LLM through
+the OpenRouter Sprites connector (the key never enters the Sprite), rolls
+back failed patches, and only proposes repairs its own test run verified.
+Every incident is remembered on the Sprite disk across sleeps and the
+incident bundle is archived to Box through the Sprites connector.
+
+## How it maps to the published Hack-mas criteria
+Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
+1. **A personal agent that lives on a Sprite** — on-call teammate for a
+   solo developer; incident memory persists on the Sprite disk across
+   sleeps/restarts (`python3 -m spritemedic history`), watch mode polls
+   health while the owner is away.
+2. **At least one Sprites connector, key off-Sprite** — two: OpenRouter
+   (LLM repair loop, placeholder bearer, gateway injects the key) and Box
+   (incident bundle archive, same pattern). Both verified from inside a
+   real Sprite during Hack-mas (see README evidence).
+3. **Built during Hack-mas (26 Dec–1 Jan)** — git history; solo.
+4. **Share a short demo, tag @flydotio** — post text below; video/GIF of
+   `demo --sweater` then one holdout case.
+5. **Submit code link + demo + 1–2 sentences before midnight PST 1 Jan.**
+
+Prize lanes aimed at: Grand Prize / Second (best personal agent),
+Box partner prize (Box is load-bearing: the incident archive), and
+Ugliest Sweater (ER-chart interface + `--sweater` mode).
+
+## X post (ready to paste)
+SpriteMedic is my on-call teammate living on a Fly Sprite 🩺 While I sleep
+it reproduces a failing test it has never seen, asks an LLM via the
+OpenRouter connector (key never enters the Sprite), rolls back failed
+patches, and only proposes repairs its own tests verified. Unseen-bug
+holdout: 3/3. @flydotio #Hackmas github.com/wadezigh96/SpriteMedic
+
+## 45-second demo script
+1. `python3 -m spritemedic demo --sweater` — sweater, then 5 ER charts 5/5.
+2. `python3 -m spritemedic history` — it remembers past incidents.
+3. One holdout case: red test → LLM patch via connector → green → chart.
+4. Show `evidence/` logs + Box archive line.
