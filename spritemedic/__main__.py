@@ -14,7 +14,7 @@ from pathlib import Path
 from .medic import LocalMemory, report_markdown, treat
 
 CASES = Path(__file__).resolve().parent.parent / "cases"
-ORDER = ["port", "startup", "memory"]
+ORDER = ["port", "startup", "memory", "timeout", "sqli"]
 
 
 def demo(cases_dir: Path = CASES) -> list:

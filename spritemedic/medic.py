@@ -44,6 +44,10 @@ def diagnose(output: str, source: str) -> str:
     if re.search(r"cache\s*=\s*\{\}", source) and "cache[" in source \
             and "maxsize" not in source and "lru_cache" not in source:
         return "memory-growth"
+    if ".get(url)" in source and "timeout" not in source:
+        return "missing-timeout"
+    if "execute(f" in source and "SELECT" in source:
+        return "sql-injection"
     return "unknown"
 
 
@@ -73,6 +77,15 @@ def _fix_memory_growth(src: str) -> str:
                   src, count=1, flags=re.M)
 
 
+def _fix_missing_timeout(src: str) -> str:
+    return src.replace(".get(url)", ".get(url, timeout=10)", 1)
+
+
+def _fix_sql_injection(src: str) -> str:
+    return re.sub(r"execute\(f\"SELECT \* FROM users WHERE name = '\{(\w+)\}'\"\)",
+                  r'execute("SELECT * FROM users WHERE name = ?", (\1,))', src)
+
+
 REPAIRS = {
     "wrong-port": (_fix_wrong_port,
                    "Read PORT from the environment instead of hardcoding it"),
@@ -80,6 +93,10 @@ REPAIRS = {
                       "Missing env var no longer crashes startup"),
     "memory-growth": (_fix_memory_growth,
                       "Bounded the unbounded cache (oldest entry evicted)"),
+    "missing-timeout": (_fix_missing_timeout,
+                        "Added a 10s timeout so requests cannot hang forever"),
+    "sql-injection": (_fix_sql_injection,
+                      "Parameterized the SQL query (no string interpolation)"),
 }
 
 

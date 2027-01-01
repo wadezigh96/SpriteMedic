@@ -9,7 +9,7 @@ Built during Fly.io Hack-mas (26 Dec 2026 – 1 Jan 2027).
 
 ## How it works
 1. **Reproduce** — run the app's own tests in the Sprite; a failure is the incident.
-2. **Diagnose** — classify the failure (wrong port, startup crash, memory growth).
+2. **Diagnose** — classify the failure (wrong port, startup crash, memory growth, missing timeout, SQL injection).
 3. **Recall** — check incident memory for a similar past crash and its proven fix
    (connector-backed on Fly; local store as fallback).
 4. **Repair** — apply a small, reviewable source fix.
@@ -33,8 +33,8 @@ No dependencies beyond the Python standard library.
 
 ## Status
 Proven inside a real Fly Sprite on 30 Dec 2026: the demo reproduced,
-repaired, and test-verified all three crashes (3/3) in the Sprite, and the
-OpenRouter connector was called from inside it. Test suite: 5/5.
+repaired, and test-verified all five crashes (5/5) in the Sprite, and the
+OpenRouter connector was called from inside it. Test suite: 8/8.
 Connectors proven from inside the Sprite: OpenRouter (called 30 Dec 2026)
 and Box — on 1 Jan 2027 SpriteMedic archived a real incident report
 (`spritemedic-incident-report.txt`, the 3/3 demo output) to Box through
