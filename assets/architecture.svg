@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-label="SpriteMedic architecture">
+  <style>text{font-family:system-ui,sans-serif;fill:#e8ecf4} .t{font-size:21px;font-weight:700} .s{font-size:15px;fill:#aeb8cc} rect{rx:16}</style>
+  <rect width="960" height="300" fill="#121a2a"/>
+  <g text-anchor="middle">
+    <rect x="24" y="90" width="170" height="120" fill="#1d2a44" stroke="#7c5cff"/><text class="t" x="109" y="140">Failing tests</text><text class="s" x="109" y="168">app.py + test_app.py</text>
+    <rect x="250" y="90" width="190" height="120" fill="#1d2a44" stroke="#00c2a8"/><text class="t" x="345" y="132">Fly Sprite</text><text class="s" x="345" y="160">reproduce · checkpoint</text><text class="s" x="345" y="182">known fixes offline</text>
+    <rect x="496" y="40" width="200" height="100" fill="#1d2a44" stroke="#ffd166"/><text class="t" x="596" y="82">OpenRouter connector</text><text class="s" x="596" y="110">key stays in gateway</text>
+    <rect x="496" y="170" width="200" height="100" fill="#1d2a44" stroke="#ff7a90"/><text class="t" x="596" y="212">Rollback + retry ×3</text><text class="s" x="596" y="240">failed patch restored</text>
+    <rect x="752" y="90" width="184" height="120" fill="#1d2a44" stroke="#00c2a8"/><text class="t" x="844" y="132">Human review</text><text class="s" x="844" y="160">patch.diff + PR_BODY.md</text><text class="s" x="844" y="182">ER chart → Box archive</text>
+  </g>
+  <g stroke="#8fa3c8" stroke-width="3" fill="none" marker-end="url(#a)">
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#8fa3c8"/></marker></defs>
+    <path d="M194 150 H244"/><path d="M440 120 C470 100 466 92 490 90"/><path d="M596 140 V164"/>
+    <path d="M496 220 C466 220 466 190 446 180"/><path d="M696 150 H746"/>
+  </g>
+  <text class="s" x="480" y="292" text-anchor="middle">Only test-verified repairs are proposed. Production is never changed automatically.</text>
+</svg>

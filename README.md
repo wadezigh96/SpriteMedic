@@ -1,4 +1,14 @@
-# SpriteMedic
+<p align="center"><img src="assets/logo.svg" width="120" alt="SpriteMedic logo"></p>
+
+<h1 align="center">SpriteMedic</h1>
+
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
+  <img alt="13 tests passing" src="https://img.shields.io/badge/tests-13%20passing-brightgreen">
+  <img alt="stdlib only" src="https://img.shields.io/badge/dependencies-stdlib%20only-lightgrey">
+  <img alt="Fly.io Hack-mas" src="https://img.shields.io/badge/Fly.io-Hack--mas-7c5cff">
+</p>
 
 **My on-call teammate who lives on a Fly Sprite.** While I sleep it
 reproduces a failing test it has never seen, asks an LLM through the
@@ -14,6 +24,26 @@ isolated environment, not on my laptop or production. Connector gateways
 inject credentials: this code sends a placeholder bearer and never sees the
 real OpenRouter or Box keys. That is the security story — an autonomous
 repair agent that holds no secrets.
+
+## Architecture
+
+<p align="center"><img src="assets/architecture.svg" width="900" alt="SpriteMedic architecture diagram"></p>
+
+```mermaid
+flowchart LR
+    A[Failing tests] --> B[Fly Sprite: reproduce + checkpoint]
+    B --> C{Known crash class?}
+    C -- yes --> D[Offline deterministic repair]
+    C -- no --> E[OpenRouter connector<br/>key never enters Sprite]
+    E --> F[Candidate patch]
+    F --> G{App tests pass?}
+    G -- no, attempts left --> H[Rollback + retry with new error]
+    H --> E
+    G -- yes --> I[patch.diff + PR_BODY.md]
+    D --> I
+    I --> J[Human review]
+    I --> K[ER chart archived to Box]
+```
 
 ## How it works
 1. **Reproduce** — run the app's own tests; a failure is the incident.

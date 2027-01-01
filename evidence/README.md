@@ -1,0 +1,19 @@
+# Evidence
+
+Raw terminal output from real runs — nothing here is mocked.
+
+| File | What it proves | Date |
+|---|---|---|
+| `demo-2027-01-01.txt` | 5/5 known crash classes reproduced, repaired offline, verified by each app's own tests | 1 Jan 2027 |
+| `holdout-live-2027-01-01.txt` | 3/3 unseen bugs (no hardcoded repair) fixed by the LLM loop on attempt 1, verified by app tests; OpenRouter cost printed in the log | 1 Jan 2027 |
+
+Reproduce the demo yourself:
+
+```
+python3 -m spritemedic demo
+python3 -m unittest discover -s tests -v   # 13 tests
+```
+
+The holdout needs an OpenRouter connector gateway (inside a Fly Sprite) or
+a local `OPENROUTER_API_KEY`; without one it reports unavailable instead of
+faking a repair.
