@@ -25,7 +25,7 @@ Fly publishes no weighted rubric; the page (fly.io/hackmas) asks for:
    `demo --sweater` then one holdout case.
 5. **Submit code link + demo + 1–2 sentences before 11:59 PM Pacific
    1 Jan** (= 2 Jan 14:59 WIB). The form asks for: name, email, agent
-   name, description, connectors used (OpenRouter + Box), public code
+   name, description, connectors used (OpenRouter + Box + Pinecone + Deepgram), public code
    link, **demo link: https://spritemedic-b624o.sprites.app/ (live, HTTP 200 verified 1 Jan)**, and
    the tagged post link.
 
@@ -70,7 +70,7 @@ Code: github.com/wadezigh96/SpriteMedic
 
 ## Form fields (paste-ready)
 - Agent name: SpriteMedic
-- Connectors: OpenRouter, Box, Pinecone
+- Connectors: OpenRouter, Box, Pinecone, Deepgram (WorkOS skipped: bouncer already gates approvals)
 - Code: https://github.com/wadezigh96/SpriteMedic
 - Demo: https://spritemedic-b624o.sprites.app/
 - Description: two-sentence description above
@@ -80,5 +80,5 @@ Code: github.com/wadezigh96/SpriteMedic
 - Snowglobe: chief-of-staff, GitHub+OpenRouter live pulse, sweater UI. Strong presentation; no repair/action loop, no holdout proof.
 - ShelfElf / Shelf Elf: GitHub patrol / voice book hunt, up to 4 connectors, tacky UI. Broad connectors; mock/patrol depth, no verified-action evidence.
 - Ugly Sweater Oracle: live GitHub connector on load, procedural sweater, cardwall publish. Best sweater; deliberately no LLM, no agent action beyond knitting.
-- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 68 tests, three connectors (Box lane $1,500, Pinecone memory).
+- SpriteMedic edge: only found entry that *acts* — unseen-bug holdout 3/3, sandbox rollback, safety gate, bouncer approval, persistent memory, 73 tests, four connectors (Box lane $1,500, Pinecone memory, Deepgram voice reports).
 - Gap closed today: judge-first landing, 60-second tour, interactive bouncer door, honest connector-gateway status on page.

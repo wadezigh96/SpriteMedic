@@ -22,6 +22,11 @@
   python3 -m spritemedic pinecone-recall TEXT   similar past incidents
                                   from Pinecone memory (lexical hashing
                                   embedding; honest if unconfigured)
+  python3 -m spritemedic voice-report NOTE.wav [--out ticket.md]
+                                  Deepgram transcribes a voice note
+                                  into a repair ticket
+  python3 -m spritemedic voice-speak TEXT [--out report.mp3]
+                                  Deepgram reads a report aloud
   python3 -m spritemedic demo --sweater   (Ugliest Sweater mode)
   python3 -m spritemedic serve            public demo web UI on $PORT
 
@@ -46,6 +51,8 @@ from .box_archive import archive_report
 from .box_input import BoxNotConfigured, fetch_case, list_folder, search_files
 from .hermes_bridge import hermes_status
 from .chart import er_chart, ugly_sweater
+from .deepgram_voice import (DeepgramNotConfigured, speak_to_file,
+                             ticket_markdown, transcribe_file)
 from .llm_repair import treat_llm
 from .medic import LocalMemory, report_markdown, treat
 from .pinecone_memory import (PineconeNotConfigured, recall_similar,
@@ -155,6 +162,8 @@ def main(argv=None) -> int:
         ap.add_argument("--require-approval", action="store_true",
                         help="bouncer gate: demand an approve-patch pass")
         ap.add_argument("--approval-token", default=None)
+        ap.add_argument("--voice", default=None, metavar="REPORT.mp3",
+                        help="Deepgram reads the incident summary aloud")
         args = ap.parse_args(argv[1:])
         if args.require_approval:
             admitted, why = bouncer_verify(
@@ -214,6 +223,19 @@ def main(argv=None) -> int:
             print(f"Pinecone memory: upsert failed ({exc}).")
         print(_archive_line(f"# {incident.case}\n- Repaired: "
                             f"{incident.repaired}\n- {incident.note}\n"))
+        if args.voice:
+            spoken = (f"SpriteMedic report. Case {incident.case}. "
+                      f"{'Repaired and verified by tests.' if incident.repaired else 'Not repaired yet.'} "
+                      f"{incident.note}")
+            try:
+                speak_to_file(spoken, args.voice)
+                print(f"Deepgram voice: summary spoken to {args.voice} "
+                      "via Sprites connector.")
+            except DeepgramNotConfigured:
+                print("Deepgram voice: skipped (no "
+                      "SPRITEMEDIC_DEEPGRAM_GATEWAY).")
+            except Exception as exc:
+                print(f"Deepgram voice: failed ({exc}).")
         return 0 if incident.repaired else 1
     if argv and argv[0] == "watch":
         ap = argparse.ArgumentParser(prog="spritemedic watch")
@@ -313,6 +335,29 @@ def main(argv=None) -> int:
         print(f"Pinecone memory: {len(matches)} similar incident(s) "
               "(lexical hashing embedding, not semantic).")
         return 0
+    if argv and argv[0] in ("voice-report", "voice-speak"):
+        ap = argparse.ArgumentParser(prog=f"spritemedic {argv[0]}")
+        ap.add_argument("arg", nargs="+")
+        ap.add_argument("--out", default=None)
+        args = ap.parse_args(argv[1:])
+        try:
+            if argv[0] == "voice-report":
+                result = transcribe_file(args.arg[0])
+                ticket = ticket_markdown(result, args.arg[0])
+                if args.out:
+                    Path(args.out).write_text(ticket)
+                    print(f"Deepgram voice: ticket written to {args.out}")
+                print(ticket)
+            else:
+                out = args.out or "spritemedic-report.mp3"
+                speak_to_file(" ".join(args.arg), out)
+                print(f"Deepgram voice: spoken report at {out} "
+                      "via Sprites connector (key off-Sprite).")
+        except DeepgramNotConfigured as exc:
+            print(f"Deepgram voice: not configured ({exc})."); return 1
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"Deepgram voice: {exc}"); return 1
+        return 0
     if argv and argv[0] == "serve":
         serve(int(argv[1]) if len(argv)>1 else None)
         return 0
@@ -331,7 +376,7 @@ def main(argv=None) -> int:
           "holdout [--hermes]|treat <case-dir> [--hermes] "
           "[--require-approval --approval-token T]|watch ...|"
           "bouncer mint|verify|fly-status|history|hermes-status|"
-          "box-list|box-search|pinecone-recall|serve [port]")
+          "box-list|box-search|pinecone-recall|voice-report|voice-speak|serve [port]")
     return 2
 
 

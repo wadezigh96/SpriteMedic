@@ -1,0 +1,13 @@
+Deepgram voice reports — 2027-01-01
+Module: spritemedic/deepgram_voice.py (stdlib only)
+Flow: voice-report NOTE.wav -> Deepgram STT (/v1/listen, nova-2) via
+Sprites connector gateway (SPRITEMEDIC_DEEPGRAM_GATEWAY, placeholder
+Authorization; key never enters the Sprite) -> repair ticket markdown
+(transcript, confidence, error hints). voice-speak / treat --voice ->
+Deepgram TTS (/v1/speak) reads the incident summary aloud.
+Caps: 25MB audio, 2000 chars speak.
+Verified: 5 tests vs fake gateway (STT parse, ticket, TTS bytes,
+placeholder auth header, honest not-configured, caps). Suite 73/73.
+Honest limit: live Deepgram not yet verified — needs the connector
+gateway set inside the Sprite. WorkOS deliberately skipped (bouncer
+approval gate already covers auth; no forced utility).

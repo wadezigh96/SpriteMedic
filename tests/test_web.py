@@ -10,7 +10,7 @@ class WebTest(unittest.TestCase):
         os.environ.pop("SPRITEMEDIC_HOME", None); self.tmp.cleanup()
     def test_home_and_status(self):
         self.assertIn(b"SpriteMedic", home())
-        self.assertEqual(status()["connectors"], ["OpenRouter", "Box"])
+        self.assertEqual(status()["connectors"], ["OpenRouter", "Box", "Pinecone", "Deepgram"])
     def test_http_demo_flow(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
